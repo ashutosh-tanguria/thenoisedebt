@@ -1,0 +1,402 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { frameTiming } from './render-timing.ts'
+
+const evidenceDir = process.env.NOISE_DEBT_EVIDENCE_DIR ?? 'tests/visual/p04.1'
+
+async function enter(page: Page, { training = true, collector = false, hide = false } = {}) {
+  await page.goto('/?canvas')
+  await page.getByRole('button', { name: training ? 'Field training' : 'Play solo' }).click()
+  if (hide) await page.getByRole('radio', { name: /Pure Hide/ }).check()
+  if (collector) await page.getByRole('radio', { name: /Collector/ }).check()
+  await page.getByRole('button', { name: 'Enter library' }).click()
+  await expect(page.locator('#phase')).toHaveText('HUNT IN PROGRESS', { timeout: training ? 8000 : 21_000 })
+}
+
+test('title, settings and control preferences are usable with keyboard', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const response = await page.goto('/?canvas', { waitUntil: 'domcontentloaded' })
+  expect(response?.ok()).toBeTruthy()
+  await expect(page.getByRole('heading', { level: 1, name: /NOISE DEBT/ })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: `${evidenceDir}/title.png`, animations: 'disabled' })
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(page.getByText(/Button input · hold/)).toBeVisible()
+  await page.getByLabel('Graphics').selectOption('low')
+  await page.getByLabel('Reduced motion').check()
+  await page.getByRole('button', { name: 'Change noise key' }).click()
+  await page.keyboard.press('R')
+  await expect(page.getByRole('button', { name: 'Change noise key' })).toHaveText('R')
+  await page.keyboard.press('Escape')
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(page.getByLabel('Graphics')).toHaveValue('low')
+  await expect(page.getByRole('button', { name: 'Change noise key' })).toHaveText('R')
+  expect(errors).toEqual([])
+})
+
+test('Debtor charges the Returns scanner, sends a bill and pauses', async ({ page }) => {
+  await enter(page)
+  await expect(page.locator('#role')).toHaveText('DEBTOR')
+  await expect(page.locator('#interaction')).toContainText('Returns scanner')
+  await page.keyboard.down('q')
+  await page.keyboard.down('Space')
+  await expect(page.locator('#instrument-value')).not.toHaveText('0.0 ND', { timeout: 10_000 })
+  await expect(page.getByRole('button', { name: /PASS E/ })).toBeVisible()
+  await page.screenshot({ path: `${evidenceDir}/debtor.png` })
+  await page.keyboard.up('Space')
+  await page.keyboard.up('q')
+  await page.keyboard.press('e')
+  await page.getByRole('button', { name: 'Carbon · BOT' }).click()
+  await expect(page.locator('#game-notice')).toContainText('Bill passed')
+  await page.screenshot({ path: `${evidenceDir}/debt-transfer.png` })
+  await page.keyboard.press('Escape')
+  const time = await page.locator('#time').textContent()
+  await page.waitForTimeout(1100)
+  await expect(page.locator('#time')).toHaveText(time!)
+})
+
+test('Collector triggers real sonar and receives a frozen echo', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/?canvas')
+  await page.getByRole('button', { name: 'Field training' }).click()
+  await page.getByRole('radio', { name: /Collector/ }).check()
+  await page.getByRole('radio', { name: /Pure Hide/ }).check()
+  const initialClock = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(new Date(initialClock + 1000))
+  await page.getByRole('button', { name: 'Enter library' }).click({ force: true })
+  await page.clock.runFor(1800)
+  await expect(page.locator('#role')).toHaveText('COLLECTOR')
+  await expect(page.locator('#instrument-label')).toHaveText('SONAR')
+  await expect(page.locator('#radar-mount')).toHaveAttribute('aria-label', 'Acoustic radar')
+  await page.screenshot({ path: `${evidenceDir}/collector-darkness.png` })
+  await page.clock.runFor(250)
+  await expect(page.locator('#tokens')).toBeEmpty()
+  await page.keyboard.down('q')
+  await page.clock.runFor(805)
+  await expect(page.locator('#game-notice')).toHaveText('Sonar contact')
+  await page.screenshot({ path: `${evidenceDir}/collector-sonar.png` })
+  await page.keyboard.up('q')
+  await page.clock.runFor(1150)
+  await expect(page.locator('#instrument-value')).toHaveText('READY')
+})
+
+test('touch portrait and landscape fit and expose usable movement and separate actions', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await enter(page)
+  await expect(page.locator('#joystick')).toBeVisible()
+  const knob = page.locator('#joystick i')
+  const stick = (await page.locator('#joystick').boundingBox())!
+  const center = { x: stick.x + stick.width / 2, y: stick.y + stick.height / 2 }
+  const cd = await context.newCDPSession(page)
+  try {
+    await cd.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...center, id: 1 }] })
+    await cd.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: center.x + 23, y: center.y, id: 1 }] })
+    await expect(knob).toHaveAttribute('style', /translate\(/)
+    await cd.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(knob).not.toHaveAttribute('style', /translate\(/)
+  } finally { await cd.detach() }
+  await page.getByRole('button', { name: 'Noise', exact: true }).tap()
+  await page.getByRole('button', { name: 'Charge', exact: true }).tap()
+  await expect(page.locator('#instrument-value')).not.toHaveText('0.0 ND', { timeout: 10_000 })
+  await page.screenshot({ path: `${evidenceDir}/mobile-portrait.png` })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)).toBe(true)
+  await page.setViewportSize({ width: 320, height: 568 })
+  const prompt = (await page.locator('#interaction').boundingBox())!
+  const meter = (await page.locator('#instrument').boundingBox())!
+  expect(prompt.y + prompt.height).toBeLessThan(meter.y)
+  await page.screenshot({ path: `${evidenceDir}/mobile-compact.png` })
+  await page.setViewportSize({ width: 844, height: 390 })
+  await expect(page.getByRole('button', { name: 'Pause game' })).toBeVisible()
+  await page.screenshot({ path: `${evidenceDir}/mobile-landscape.png` })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight === innerHeight)).toBe(true)
+  await context.close()
+})
+
+test('mic asks only on gesture and denial restores the button path', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.documentElement?.setAttribute('data-mic-requests', '0')
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      document.documentElement.setAttribute('data-mic-requests', '1')
+      throw new DOMException('Test permission denied', 'NotAllowedError')
+    } })
+  })
+  await page.goto('/?canvas')
+  await expect(page.locator('html')).not.toHaveAttribute('data-mic-requests', '1')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Calibrate microphone' }).click()
+  await expect(page.locator('#mic-status')).toContainText('Permission was denied')
+  await expect(page.locator('html')).toHaveAttribute('data-mic-requests', '1')
+  await page.getByRole('button', { name: 'Use button input' }).click()
+  await expect(page.locator('#mic-status')).toContainText('Button input')
+})
+
+test('Pure round reaches its actual receipt, downloads a PNG and rematches', async ({ page }) => {
+  test.setTimeout(95_000)
+  await page.clock.install()
+  await page.goto('/?canvas')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByLabel('Graphics').selectOption('low')
+  await page.getByLabel('Reduced motion').check()
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  await page.getByRole('button', { name: 'Field training' }).click()
+  await page.getByRole('radio', { name: /Pure Hide/ }).check()
+  await page.getByRole('button', { name: 'Enter library' }).click()
+  await page.clock.runFor(58_000)
+  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(/win(?:s)?\./)
+  await expect(page.locator('#ledger')).toContainText('Outstanding')
+  await expect(page.locator('#ledger')).toContainText('Session score')
+  await page.screenshot({ path: `${evidenceDir}/receipt.png` })
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save receipt' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('noise-debt-receipt.png')
+  const stream = await download.createReadStream()
+  const chunks: Buffer[] = []
+  for await (const chunk of stream!) chunks.push(Buffer.from(chunk))
+  expect(Buffer.concat(chunks).subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+  await page.getByRole('button', { name: 'Play again' }).click()
+  await expect(page.getByRole('dialog').getByRole('heading')).not.toBeVisible()
+  await expect(page.locator('#phase')).toHaveText(/HIDE START|HUNT IN PROGRESS/)
+  await expect(page.locator('#mode')).toContainText('PURE HIDE & SEEK')
+})
+
+test('canceling a permission prompt releases late tracks', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
+      const audio = new AudioContext()
+      const dest = audio.createMediaStreamDestination()
+      const track = dest.stream.getAudioTracks()[0]
+      const stop = track.stop.bind(track)
+      track.stop = () => {
+        document.documentElement.setAttribute('data-late-track', 'stopped')
+        stop()
+        void audio.close()
+      }
+      return new Promise(resolve => {
+        window.addEventListener('test:resolve-microphone', () => resolve(dest.stream), { once: true })
+      })
+    } })
+  })
+  await page.goto('/?canvas')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Calibrate microphone' }).click()
+  await expect(page.locator('#mic-status')).toContainText('Waiting')
+  await page.getByRole('button', { name: 'Cancel request' }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('test:resolve-microphone')))
+  await expect(page.locator('html')).toHaveAttribute('data-late-track', 'stopped')
+  await expect(page.locator('#mic-status')).toContainText('Button input')
+})
+
+test('numeric microphone calibration and Stop work through real Web Audio nodes with a synthetic stream', async ({ page }) => {
+  const requests: { method: string; url: string }[] = []
+  page.on('request', request => requests.push({ method: request.method(), url: request.url() }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async (request: MediaStreamConstraints) => {
+      document.documentElement.setAttribute('data-video-requested', String(request.video))
+      const audio = new AudioContext()
+      await audio.resume()
+      const dest = audio.createMediaStreamDestination()
+      const voice = audio.createOscillator()
+      const volume = audio.createGain()
+      voice.frequency.value = 210
+      voice.connect(volume).connect(dest)
+      volume.gain.setValueAtTime(.003, audio.currentTime)
+      volume.gain.setValueAtTime(.15, audio.currentTime + 3.2)
+      voice.start()
+      const track = dest.stream.getAudioTracks()[0]
+      const stop = track.stop.bind(track)
+      track.stop = () => {
+        stop()
+        document.documentElement.setAttribute('data-mic-ended', track.readyState)
+        void audio.close()
+      }
+      return dest.stream
+    } })
+  })
+  await page.goto('/?canvas')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: 'Calibrate microphone' }).click()
+  await expect(page.locator('#mic-status')).toContainText('Room tone')
+  await expect(page.locator('#mic-status')).toContainText('Calibrated', { timeout: 8000 })
+  await expect(page.getByRole('meter')).not.toHaveAttribute('aria-valuenow', '0')
+  await page.screenshot({ path: `${evidenceDir}/mic-calibration.png` })
+  await page.getByRole('button', { name: 'Use microphone', exact: true }).click()
+  await page.getByRole('button', { name: 'Field training' }).click()
+  await page.getByRole('button', { name: 'Enter library' }).click()
+  await expect(page.locator('#instrument-value')).not.toHaveText('0.0 ND', { timeout: 10_000 })
+  await page.getByRole('button', { name: /Live mic · stop/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-mic-ended', 'ended')
+  await expect(page.locator('html')).toHaveAttribute('data-video-requested', 'false')
+  expect(requests.every(request => request.method === 'GET' && request.url.startsWith('http://127.0.0.1:5174/'))).toBeTruthy()
+})
+
+test('Classic training can navigate both stations, charge, and reach the Library exit', async ({ page }) => {
+  test.setTimeout(85_000)
+  await page.clock.install()
+  await page.goto('/?canvas')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByLabel('Graphics').selectOption('low')
+  await page.getByLabel('Reduced motion').check()
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  await page.getByRole('button', { name: 'Field training' }).click()
+  const initialClock = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(new Date(initialClock + 1000))
+  await page.getByRole('button', { name: 'Enter library' }).click({ force: true })
+  await page.clock.runFor(2200)
+  await expect(page.locator('#interaction')).toContainText('Returns scanner')
+  const keys = async (duration: number, ...pressed: string[]) => {
+    for (const key of pressed) await page.keyboard.down(key)
+    await page.clock.runFor(duration)
+    for (const key of pressed.reverse()) await page.keyboard.up(key)
+  }
+  await keys(6100, 'q', 'Space')
+  await expect(page.locator('#objectives')).toHaveAttribute('aria-label', '1 of 2 machines charged')
+  await keys(1120, 'w')
+  await keys(3000, 'a')
+  await keys(1050, 'w')
+  await expect(page.locator('#interaction')).toContainText('Photocopier')
+  await keys(7400, 'q', 'Space')
+  await expect(page.locator('#objectives')).toHaveAttribute('aria-label', 'Power the exit')
+  await keys(1050, 's')
+  await keys(2750, 'd')
+  await keys(800, 's')
+  await keys(1850, 'd')
+  await keys(980, 's')
+  await keys(2100, 'd')
+  await expect(page.locator('#interaction')).toBeVisible()
+  await expect(page.locator('#interaction')).toContainText('Service exit')
+  await expect(page.locator('#objectives')).toHaveAttribute('aria-label', /Power the exit|Exit open/)
+  await page.screenshot({ path: `${evidenceDir}/powering-exit.png` })
+  await keys(250, 'd')
+  await keys(8600, 'q', 'Space')
+  await expect(page.getByRole('dialog').getByRole('heading')).toHaveText('Debtors win.')
+  await expect(page.locator('#result-copy')).toContainText('Your outcome · Escaped')
+  await page.screenshot({ path: `${evidenceDir}/classic-receipt.png` })
+})
+
+test('graphics frame cadence sample on a 1280×720 Collector session', async ({ page }) => {
+  test.skip(!process.env.NOISE_DEBT_MEASURE, 'Run with NOISE_DEBT_MEASURE=1 to record local frame timing.')
+  await page.goto(process.env.NOISE_DEBT_FORCE_CANVAS ? '/?canvas&profile' : '/?profile')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const quality = process.env.NOISE_DEBT_BENCH_QUALITY ?? 'medium'
+  await page.getByLabel('Graphics').selectOption(quality)
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  await page.getByRole('button', { name: 'Field training' }).click()
+  await page.getByRole('radio', { name: /Collector/ }).check()
+  await page.getByRole('button', { name: 'Enter library' }).click()
+  await expect(page.locator('#phase')).toHaveText('HUNT IN PROGRESS', { timeout: 10_000 })
+  await page.keyboard.down('q')
+  const stats = await frameTiming(page)
+  await page.keyboard.up('q')
+  console.log(`Single-browser ${quality} frame evidence`, JSON.stringify(stats))
+  expect(stats.browser.count).toBeGreaterThan(1)
+  expect(stats.paints.count).toBeGreaterThan(1)
+})
+
+test('calibrated microphone drives quiet, comfortable and capped gameplay sweeps and releases input on device changes', async ({ page }) => {
+  test.setTimeout(50_000)
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', { value: async () => [
+      { kind: 'audioinput', deviceId: 'synthetic-a', label: 'Test source A' },
+      { kind: 'audioinput', deviceId: 'synthetic-b', label: 'Test source B' },
+    ] })
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async (request: MediaStreamConstraints) => {
+      const device = (request.audio as MediaTrackConstraints).deviceId as ConstrainDOMStringParameters | undefined
+      document.documentElement.dataset.micDevice = String(device?.exact ?? 'default')
+      const audio = new AudioContext()
+      await audio.resume()
+      const destination = audio.createMediaStreamDestination()
+      const source = audio.createOscillator()
+      const gain = audio.createGain()
+      source.connect(gain).connect(destination)
+      source.start()
+      gain.gain.value = .006
+      const track = destination.stream.getAudioTracks()[0]
+      const stop = track.stop.bind(track)
+      const tone = (event: Event) => { gain.gain.value = (event as CustomEvent<number>).detail }
+      const unplug = () => { track.stop(); track.dispatchEvent(new Event('ended')) }
+      window.addEventListener('test:tone', tone)
+      window.addEventListener('test:unplug', unplug)
+      track.stop = () => {
+        window.removeEventListener('test:tone', tone)
+        window.removeEventListener('test:unplug', unplug)
+        stop()
+        document.documentElement.dataset.testStopped = track.readyState
+        void audio.close()
+      }
+      return destination.stream
+    } })
+  })
+  const tone = (level: number) => page.evaluate(value => window.dispatchEvent(new CustomEvent('test:tone', { detail: value })), level)
+  const settings = () => page.getByRole('button', { name: 'Pause game' }).click()
+  await page.goto('/?canvas')
+  await page.getByRole('button', { name: 'Field training' }).click()
+  await page.getByRole('radio', { name: /Collector/ }).check()
+  await page.getByRole('radio', { name: /Pure Hide/ }).check()
+  await page.screenshot({ path: `${evidenceDir}/character-selection.png` })
+  await page.getByRole('button', { name: 'Enter library' }).click()
+  await expect(page.locator('#phase')).toHaveText('HUNT IN PROGRESS')
+  await settings()
+  await page.getByRole('combobox', { name: 'Microphone', exact: true }).selectOption('synthetic-a')
+  await page.getByRole('button', { name: 'Test microphone', exact: true }).click()
+  await expect(page.locator('#mic-status')).toContainText('Comfortable sound')
+  await tone(.05)
+  await expect(page.locator('#mic-status')).toContainText('Calibrated')
+  await expect(page.locator('#cal-range')).toContainText(/4\.[0-9] tiles/)
+  await page.locator('#mic-lab summary').click()
+  await expect(page.locator('#mic-details')).toContainText('Processed windows')
+  await page.screenshot({ path: `${evidenceDir}/mic-diagnostics.png` })
+  await page.locator('#mic-lab summary').click()
+  await tone(0)
+  await expect(page.locator('#cal-range')).toContainText('quiet')
+  await page.getByRole('button', { name: 'Use microphone', exact: true }).click()
+  await page.waitForTimeout(700)
+  await expect(page.locator('#instrument-value')).toHaveText('READY')
+  await expect(page.locator('#tokens')).toBeEmpty()
+  await expect(page.locator('#desktop-noise')).toBeHidden()
+  await page.keyboard.down('q')
+  await page.waitForTimeout(500)
+  await expect(page.locator('#tokens')).toBeEmpty()
+  const ranges: number[] = []
+  for (const [level, name] of [[.018, 'low'], [.05, 'normal'], [.48, 'maximum']] as const) {
+    await tone(level)
+    const shown = await page.waitForFunction(() => {
+      const range = Number.parseFloat(document.getElementById('tokens')?.textContent ?? '')
+      return Number.isFinite(range) ? range : false
+    })
+    ranges.push(Number(await shown.jsonValue()))
+    await shown.dispose()
+    await page.waitForTimeout(290)
+    await page.screenshot({ path: `${evidenceDir}/sonar-${name}.png` })
+    if (name === 'maximum') {
+      await expect(page.locator('#instrument-value')).toHaveText('RESET', { timeout: 3000 })
+      await expect(page.locator('#tokens')).toBeEmpty()
+    }
+    await tone(0)
+    await expect(page.locator('#instrument-value')).toHaveText('READY', { timeout: 3000 })
+  }
+  await page.keyboard.up('q')
+  console.log('Synthetic microphone gameplay ranges (tiles)', ranges)
+  expect(ranges[0]).toBeLessThan(ranges[1])
+  expect(ranges[1]).toBeLessThan(ranges[2])
+  expect(ranges[2]).toBe(6)
+  await settings()
+  await page.getByRole('combobox', { name: 'Microphone', exact: true }).selectOption('synthetic-b')
+  await expect(page.locator('html')).toHaveAttribute('data-mic-device', 'synthetic-b')
+  await expect(page.locator('html')).toHaveAttribute('data-test-stopped', 'ended')
+  await expect(page.locator('#mic-status')).toContainText('Room tone')
+  await page.evaluate(() => window.dispatchEvent(new Event('test:unplug')))
+  await expect(page.locator('#mic-status')).toContainText('Microphone disconnected')
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  await expect(page.getByRole('button', { name: /Live mic · stop/ })).toBeHidden()
+  await expect(page.locator('#tokens')).toBeEmpty()
+  await settings()
+  await page.getByRole('button', { name: 'Use button input' }).click()
+  await page.getByRole('button', { name: 'Close settings' }).click()
+  await page.keyboard.down('q')
+  await expect(page.locator('#tokens')).toHaveText('4.4 tiles')
+  await page.keyboard.up('q')
+})

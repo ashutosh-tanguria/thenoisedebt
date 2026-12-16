@@ -1,0 +1,1 @@
+{"name":"@noise-debt/server","version":"0.3.0-preview.1","private":true,"type":"module","scripts":{"health":"tsx src/health.ts","start":"tsx src/index.ts"},"dependencies":{"ws":"8.23.1"},"devDependencies":{"@types/ws":"8.18.2"}}

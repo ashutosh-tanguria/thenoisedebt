@@ -1,0 +1,53 @@
+import type { LibraryMap } from '../../shared/src/map.ts'
+
+export const library: LibraryMap = {
+  id: 'midnight_library', version: 'library-01', name: 'Midnight Library', width: 40, height: 30,
+  rooms: [
+    { name: 'Reading Room', hue: 'rose', x: 1, y: 2, w: 13, h: 18 },
+    { name: 'North Stacks', hue: 'oak', x: 13, y: 1, w: 14, h: 11 },
+    { name: 'Card Archives', hue: 'jade', x: 26, y: 3, w: 13, h: 17 },
+    { name: 'Atrium', hue: 'slate', x: 11, y: 10, w: 19, h: 15 },
+    { name: 'Book Returns', hue: 'oak', x: 4, y: 19, w: 22, h: 10 },
+    { name: 'Service Hall', hue: 'rose', x: 24, y: 18, w: 14, h: 10 },
+  ],
+  walls: [
+    { x: 11, y: 4, w: 2, h: 7 }, { x: 11, y: 14, w: 2, h: 3 }, { x: 11, y: 21, w: 2, h: 3 },
+    { x: 26, y: 5, w: 2, h: 5 }, { x: 26, y: 15, w: 2, h: 4 }, { x: 27, y: 22, w: 2, h: 3 },
+    { x: 17, y: 4, w: 3, h: 1 }, { x: 22, y: 4, w: 2, h: 1 },
+    { x: 29, y: 24, w: 3, h: 1 }, { x: 15, y: 27, w: 6, h: 1 },
+  ],
+  props: [
+    { kind: 'shelf', x: 5, y: 7, w: 1, h: 6 }, { kind: 'shelf', x: 8, y: 8, w: 1, h: 5, shade: 1 },
+    { kind: 'study', x: 3, y: 15, w: 2, h: 2 }, { kind: 'study', x: 7, y: 17, w: 2, h: 1, shade: 2 },
+    { kind: 'shelf', x: 15, y: 2, w: 2, h: 1, shade: 2 }, { kind: 'cabinet', x: 24, y: 2, w: 2, h: 1 },
+    { kind: 'shelf', x: 15, y: 7, w: 4, h: 1 }, { kind: 'shelf', x: 22, y: 7, w: 3, h: 1, shade: 1 },
+    { kind: 'shelf', x: 15, y: 10, w: 4, h: 1, shade: 2 }, { kind: 'shelf', x: 22, y: 10, w: 3, h: 1 },
+    { kind: 'pillar', x: 14, y: 13, w: 1, h: 1 }, { kind: 'pillar', x: 25, y: 13, w: 1, h: 1 },
+    { kind: 'counter', x: 18, y: 15, w: 4, h: 2 }, { kind: 'globe', x: 19, y: 19, w: 2, h: 2 },
+    { kind: 'planter', x: 14, y: 20, w: 1, h: 1 }, { kind: 'planter', x: 24, y: 20, w: 1, h: 1 },
+    { kind: 'shelf', x: 31, y: 6, w: 6, h: 1 }, { kind: 'shelf', x: 31, y: 9, w: 6, h: 1, shade: 1 },
+    { kind: 'cabinet', x: 32, y: 12, w: 4, h: 1 }, { kind: 'ladder', x: 37, y: 13, w: 1, h: 3 },
+    { kind: 'shelf', x: 30, y: 18, w: 4, h: 1, shade: 2 }, { kind: 'cart', x: 31, y: 14, w: 1, h: 2 },
+    { kind: 'bench', x: 36, y: 20, w: 1, h: 2 }, { kind: 'planter', x: 36, y: 25, w: 1, h: 1 },
+    { kind: 'bench', x: 6, y: 23, w: 3, h: 1 }, { kind: 'counter', x: 14, y: 25, w: 4, h: 1 },
+    { kind: 'cart', x: 23, y: 23, w: 1, h: 1 }, { kind: 'cabinet', x: 8, y: 26, w: 2, h: 1 },
+  ],
+  lamps: [
+    { x: 3.4, y: 13.8 }, { x: 8, y: 15.5 }, { x: 6.6, y: 8 }, { x: 17, y: 9.4 }, { x: 21, y: 6 },
+    { x: 23.5, y: 11.8 }, { x: 16, y: 16.4 }, { x: 23.9, y: 16.4 }, { x: 20, y: 20 },
+    { x: 33.5, y: 7.9 }, { x: 35, y: 15.8 }, { x: 33, y: 21.4 }, { x: 34.5, y: 26.7 },
+    { x: 16.6, y: 24 }, { x: 22.2, y: 26.3 }, { x: 9.1, y: 21.2 },
+  ],
+  stations: [
+    { id: 'copy', name: 'Photocopier', style: 'copy', x: 6.5, y: 14.7 },
+    { id: 'returns', name: 'Returns scanner', style: 'returns', x: 19.5, y: 24.6 },
+    { id: 'catalogue', name: 'Card catalogue', style: 'catalogue', x: 34.5, y: 14.5 },
+  ],
+  collector: { x: 20.5, y: 2.7 },
+  debtors: [{ x: 19, y: 23.3 }, { x: 20.2, y: 23.1 }, { x: 32, y: 21 }, { x: 7.5, y: 19.5 },
+    { x: 17.5, y: 21.5 }, { x: 35.5, y: 17.5 }, { x: 7.1, y: 14.5 }],
+  exit: { x: 34.5, y: 26.6 },
+  quiet: { x: 29, y: 11, w: 9, h: 7 },
+  shushRoute: [{ x: 33.5, y: 13.5 }, { x: 33.5, y: 17.4 }, { x: 35.5, y: 17.4 }, { x: 35.5, y: 13.5 }],
+  signature: { multiplier: 2, radius: 4, effective: .7, sustainSec: .35, slowSec: 1, cooldownSec: 15 },
+}

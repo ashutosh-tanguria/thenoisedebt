@@ -1,0 +1,3 @@
+NOISE DEBT CONTINUATION
+
+Open STATUS.md first and run the packaged preview locally. This workspace is at the owner’s local preview review gate after the P05–P10 implementation and audit pass. Use KNOWN_ISSUES.md and docs/RELEASE_AUDIT.md for the remaining release qualification. Continue only the owner-authorized scope and preserve the current preview and the P04.1 baseline in checkpoints/.

@@ -1,0 +1,524 @@
+import { getMap } from '../../../../packages/content/src/catalog.ts'
+import { library } from '../../../../packages/content/src/library.ts'
+import { balance as b, hz, ticks } from '../../../../packages/shared/src/config.ts'
+import { clamp } from '../../../../packages/shared/src/core.ts'
+import type { Point } from '../../../../packages/shared/src/core.ts'
+import type { Contact } from '../../../../packages/shared/src/radar.ts'
+import type { View } from '../../../../packages/shared/src/round.ts'
+import { makeGrid } from '../../../../packages/shared/src/map.ts'
+import { character, exitDoor, machine } from './characters.ts'
+import type { Pose } from './castArt.ts'
+import { line, oval, paintLibrary, round, textAt, tile } from './libraryArt.ts'
+import type { Brush } from './libraryArt.ts'
+import { paintVenue, weddingStage } from './venueArt.ts'
+import { circle, contactAge, drawSignal, RadarScope, signalStyle } from './scope.ts'
+
+type Underlay = {
+  canvas: HTMLCanvasElement
+  setMap: (map: HTMLCanvasElement) => void; draw: (x: number, y: number, scale: number) => void; resize: (w: number, h: number, dpr: number) => void
+}
+const tau = Math.PI * 2
+
+export type Quality = 'low' | 'medium' | 'high'
+function traceCells(cells: readonly number[], width: number, solid?: Uint8Array) {
+  const path = new Path2D()
+  for (const cell of cells) {
+    const column = cell % width
+    const x = column * tile, y = Math.floor(cell / width) * tile
+    if (!solid) { path.rect(x, y, tile, tile); continue }
+    if (column === 0 || solid[cell - 1]) { path.moveTo(x, y); path.lineTo(x, y + tile) }
+    if (column === width - 1 || solid[cell + 1]) { path.moveTo(x + tile, y); path.lineTo(x + tile, y + tile) }
+    if (cell < width || solid[cell - width]) { path.moveTo(x, y); path.lineTo(x + tile, y) }
+    if (cell + width >= solid.length || solid[cell + width]) {
+      path.moveTo(x, y + tile); path.lineTo(x + tile, y + tile)
+    }
+  }
+  return path
+}
+
+export class World {
+  private readonly base = document.createElement('canvas')
+  private readonly overlay = document.createElement('canvas')
+  private readonly vignette = document.createElement('div')
+  private readonly ctx = this.overlay.getContext('2d')!
+  private readonly scope = new RadarScope()
+  private readonly baseContext = this.base.getContext('2d', { alpha: false })!
+  private readonly layers = [this.base, this.overlay]
+  private sizeDirty = true
+  private readonly observer: ResizeObserver
+  private baseRenderer = 'canvas2d'
+  private reason = 'initializing'
+  private terrainVisible = true
+  private grid = makeGrid(library)
+  private mapKey = 'midnight_library:full'
+  private readonly profile = new URLSearchParams(location.search).has('profile')
+  private paintSamples = 0
+  readonly paintMs = new Float32Array(512)
+  roundPose?: Pose
+  private map = getMap('midnight_library')
+  private memoryCells?: readonly number[]
+  private memoryPath = new Path2D()
+  private memoryBorder = new Path2D()
+  private nearKey = ''
+  private nearPath = new Path2D()
+  private nearBorder = new Path2D()
+  private pulseCells?: readonly number[]
+  private pulsePath = new Path2D()
+  private pulseBorder = new Path2D()
+  private readonly wide = paintLibrary(false)
+  private current = this.wide
+  private gpu?: Underlay
+  private x = 0
+  private y = 0
+  private scale = 1
+  private width = 0
+  private height = 0
+  private dpr = 1
+  private followed: Point | null = null
+  private lookingAt = ''
+  readonly radar = this.scope.canvas
+  quality: Quality = 'medium'
+  get low() { return this.quality === 'low' }
+  reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  constructor(private readonly host: HTMLElement, accelerate = true) {
+    host.dataset.renderer = 'canvas2d'
+    this.base.className = 'world-base'
+    this.overlay.className = 'world-effects'
+    this.vignette.className = 'world-vignette'
+    this.base.setAttribute('aria-hidden', 'true')
+    this.overlay.setAttribute('aria-hidden', 'true')
+    host.replaceChildren(this.base, this.vignette, this.overlay)
+    this.observer = new ResizeObserver(() => { this.sizeDirty = true })
+    this.observer.observe(host)
+    if (accelerate) void this.initialize()
+  }
+
+  dispose() {
+    this.observer.disconnect()
+    for (const canvas of this.layers) canvas.width = canvas.height = 1
+    this.host.replaceChildren()
+  }
+
+  copyFrame(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    if (this.terrainVisible) ctx.drawImage(this.base, 0, 0, w, h)
+    ctx.drawImage(this.overlay, 0, 0, w, h)
+  }
+
+  private async initialize() {
+    if (new URLSearchParams(location.search).has('canvas')) {
+      this.reason = 'forced-canvas'
+      this.syncTerrain()
+      return
+    }
+    const probe = document.createElement('canvas')
+    const gl = probe.getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+    if (!gl) {
+      this.reason = 'accelerated-webgl2-unavailable'
+      this.syncTerrain()
+      return
+    }
+    const identity = gl.getExtension('WEBGL_debug_renderer_info')
+    const renderer = identity ? String(gl.getParameter(identity.UNMASKED_RENDERER_WEBGL)) : ''
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    if (/swiftshader|llvmpipe|software rasterizer/i.test(renderer)) {
+      this.reason = 'software-webgl-uses-canvas'
+      this.syncTerrain()
+      return
+    }
+    try {
+      const { Application, Sprite, Texture } = await import('./pixi.ts')
+      const app = new Application()
+      const canvas = document.createElement('canvas')
+      canvas.className = 'world-base'
+      canvas.setAttribute('aria-hidden', 'true')
+      await app.init({ canvas, preference: 'webgl', antialias: false, autoStart: false, sharedTicker: false, background: '#161321',
+        width: this.width || 1, height: this.height || 1, powerPreference: 'low-power', eventMode: 'none' })
+      const sprite = new Sprite(Texture.from(this.current))
+      app.stage.addChild(sprite)
+      this.base.before(canvas)
+      this.baseRenderer = 'pixi-webgl'
+      this.reason = 'webgl2-probe-passed'
+      this.gpu = {
+        canvas,
+        setMap: map => {
+          const previous = sprite.texture
+          sprite.texture = Texture.from(map)
+          previous.destroy(true)
+        },
+        draw: (x, y, scale) => { sprite.position.set(x, y); sprite.scale.set(scale); app.render() },
+        resize: (w, h, dpr) => { app.renderer.resize(w, h, dpr) },
+      }
+      canvas.addEventListener('webglcontextlost', () => {
+        canvas.remove()
+        app.destroy(true, { children: true, texture: true, textureSource: true })
+        this.gpu = undefined
+        this.baseRenderer = 'canvas2d'
+        this.reason = 'webgl-context-lost'
+        this.syncTerrain()
+        this.lookingAt = ''
+      }, { once: true })
+      this.syncTerrain()
+      this.gpu.resize(this.width, this.height, this.dpr)
+      this.lookingAt = ''
+    } catch {
+      this.reason = 'pixi-initialization-failed'
+      this.syncTerrain()
+    }
+  }
+
+  private syncTerrain() {
+    this.base.hidden = !this.terrainVisible || !!this.gpu
+    if (this.gpu) this.gpu.canvas.hidden = !this.terrainVisible
+    this.host.dataset.renderer = this.terrainVisible ? this.baseRenderer : 'canvas2d-fog'
+    this.host.dataset.terrainRenderer = this.baseRenderer
+    this.host.dataset.rendererReason = this.reason
+  }
+
+  private resize() {
+    const width = this.sizeDirty ? this.host.clientWidth : this.width
+    const height = this.sizeDirty ? this.host.clientHeight : this.height
+    this.sizeDirty = false
+    const cap = this.quality === 'high' ? 2 : this.low ? 1 : 1.25
+    const dpr = Math.min(devicePixelRatio || 1, cap)
+    if (width === this.width && height === this.height && dpr === this.dpr) return false
+    this.width = width; this.height = height; this.dpr = dpr
+    for (const element of this.layers) {
+      element.width = Math.max(1, Math.round(width * dpr))
+      element.height = Math.max(1, Math.round(height * dpr))
+    }
+    this.gpu?.resize(width, height, dpr)
+    return true
+  }
+
+  resetCamera() {
+    this.roundPose = undefined
+    this.followed = null
+    this.nearKey = ''
+    this.scope.reset()
+  }
+
+  private prepare(view: View | null, dt: number) {
+    const changed = this.resize()
+    const { width: w, height: h, dpr } = this
+    const role = view?.own.role ?? 'title'
+    if (this.vignette.dataset.role !== role) this.vignette.dataset.role = role
+    const terrainVisible = role !== 'collector'
+    if (this.terrainVisible !== terrainVisible) {
+      this.terrainVisible = terrainVisible
+      this.lookingAt = ''
+      this.syncTerrain()
+    }
+    if (view) {
+      this.scale = clamp(Math.min(w / 750, h / 535) * 1.37, .98, 1.43)
+      this.followed ??= { x: view.own.x, y: view.own.y }
+      const k = this.reduced ? 1 : 1 - Math.exp(-dt / 50)
+      this.followed.x += (view.own.x - this.followed.x) * k
+      this.followed.y += (view.own.y - this.followed.y) * k
+      this.x = w / 2 - this.followed.x * tile * this.scale
+      this.y = h * (w < 660 ? .47 : .52) - this.followed.y * tile * this.scale
+    } else {
+      this.scale = Math.max(w / 1400, h / 950) * (w < 660 ? 1.02 : 1.26)
+      this.x = w * (w < 660 ? .72 : .70) - 20.0 * tile * this.scale
+      this.y = h * (w < 660 ? .50 : .54) - 16.1 * tile * this.scale
+    }
+    this.x = Math.round(this.x * dpr) / dpr
+    this.y = Math.round(this.y * dpr) / dpr
+    const level = getMap(view?.mapId ?? library.id)
+    const layout = view?.layout ?? 'full'
+    const key = `${level.id}:${layout}${level.rule?.kind === 'wedding' && weddingStage.naturalWidth ? ':mandap' : ''}`
+    if (key !== this.mapKey) {
+      this.mapKey = key
+      this.map = level
+      this.grid = makeGrid(level, layout)
+      const loadStart = this.profile ? performance.now() : 0
+      this.current = level.rule ? paintVenue(level, this.grid) : layout === 'compact' ? paintLibrary(true) : this.wide
+      this.memoryCells = this.pulseCells = undefined
+      this.nearKey = ''
+      this.gpu?.setMap(this.current)
+      this.lookingAt = ''
+      if (this.profile) this.host.dataset.terrainBuildMs = (performance.now() - loadStart).toFixed(2)
+    }
+    const map = this.current
+    const state = `${this.x}|${this.y}|${this.scale}`
+    if (terrainVisible && (changed || state !== this.lookingAt)) {
+      this.lookingAt = state
+      if (this.gpu) this.gpu.draw(this.x, this.y, this.scale)
+      else {
+        const ctx = this.baseContext
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+        ctx.fillStyle = '#161321'
+        ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(map, this.x, this.y, map.width * this.scale, map.height * this.scale)
+      }
+    }
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    if (terrainVisible) this.ctx.clearRect(0, 0, w, h)
+  }
+
+  render(view: View | null, time: number, dt: number, visualTick = view?.tick ?? 0, liveLevel = 0) {
+    const start = this.profile ? performance.now() : 0
+    this.prepare(view, dt)
+    const ctx = this.ctx
+    if (view?.own.role === 'collector') {
+      ctx.fillStyle = '#080d15'
+      ctx.fillRect(0, 0, this.width, this.height)
+    }
+    ctx.save()
+    ctx.translate(this.x, this.y)
+    ctx.scale(this.scale, this.scale)
+    const t = this.reduced ? 1 : time / 1000
+    if (view) {
+      const shown = this.play(ctx, view, t, visualTick)
+      this.scope.draw(shown, visualTick, time, this.reduced, this.grid.width, liveLevel)
+    } else this.title(ctx, t)
+    ctx.restore()
+    if (this.profile && view) {
+      this.paintMs[this.paintSamples++ % this.paintMs.length] = performance.now() - start
+      if (this.paintSamples % 60 === 0) {
+        const samples = this.paintMs.slice(0, Math.min(this.paintSamples, this.paintMs.length)).sort()
+        this.host.dataset.paintCost = JSON.stringify([samples.length, +samples[Math.floor(samples.length * .5)].toFixed(2), +samples[Math.floor(samples.length * .95)].toFixed(2)])
+      }
+    }
+  }
+
+  private title(ctx: Brush, t: number) {
+    for (const goal of library.stations) machine(ctx, goal.x * tile, goal.y * tile, goal.style, 0, false, t)
+    exitDoor(ctx, library.exit.x * tile, library.exit.y * tile, 0, false)
+    const cx = 20.0 * tile, cy = 16.5 * tile
+    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 285)
+    halo.addColorStop(0, '#f9c58738')
+    halo.addColorStop(1, '#e1ad7700')
+    ctx.fillStyle = halo
+    ctx.fillRect(cx - 285, cy - 285, 570, 570)
+    const radarX = 23.25 * tile, radarY = 12.25 * tile
+    for (const n of [40, 77, 115, 155, 200]) circle(ctx, radarX, radarY, n, n === 115 ? '#a1e9e26e' : '#8bd0d03d', n === 115 ? 1.8 : 1, n % 2 === 0 ? [2, 6] : [])
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * tau
+      line(ctx, '#b9eae477', 1, radarX + Math.cos(a) * 192, radarY + Math.sin(a) * 192,
+        radarX + Math.cos(a) * 200, radarY + Math.sin(a) * 200)
+    }
+    const a = t * .55 - 1
+    ctx.beginPath()
+    ctx.moveTo(radarX, radarY)
+    ctx.arc(radarX, radarY, 196, a, a + .74)
+    ctx.closePath()
+    ctx.fillStyle = '#7fe0de19'
+    ctx.fill()
+    line(ctx, '#b5f4df82', 1, radarX, radarY, radarX + Math.cos(a + .74) * 197, radarY + Math.sin(a + .74) * 197)
+    character(ctx, radarX, radarY, 'collector', 3, .8, t, false, 0, 1.48)
+    character(ctx, 18.85 * tile, 17.75 * tile, 'debtor', 0, 1, t, false, .15, 1.92)
+    character(ctx, 22.3 * tile, 19.05 * tile, 'debtor', 1, 2.2, t + 1, false, 0, 1.58)
+    character(ctx, 25.4 * tile, 16.7 * tile, 'debtor', 2, 2, t + 2, false, .1, 1.38)
+    if (this.quality === 'high' && !this.reduced) {
+      for (let n = 0; n < 33; n++) {
+        const u = (n / 33 + t * .03) % 1
+        oval(ctx, cx - 225 + (n * 887 % 477) + Math.sin(t + n) * 14, cy + 250 - u * 470,
+          n % 3 === 0 ? 1.4 : .8, n % 3 === 0 ? 1.4 : .8, '#ffdb9e6b')
+      }
+    }
+  }
+
+  private litFloor(ctx: Brush, path: Path2D, opacity: number, tint: string, nearOrigin?: Point) {
+    const x = Math.max(0, -this.x / this.scale)
+    const y = Math.max(0, -this.y / this.scale)
+    const w = Math.min(this.current.width - x, this.width / this.scale)
+    const h = Math.min(this.current.height - y, this.height / this.scale)
+    if (w <= 0 || h <= 0) return
+    ctx.save()
+    ctx.clip(path)
+    ctx.globalAlpha = opacity
+    ctx.drawImage(this.current, x, y, w, h, x, y, w, h)
+    ctx.globalAlpha = 1
+    ctx.fillStyle = tint
+    ctx.fillRect(x, y, w, h)
+    if (nearOrigin && !this.low) {
+      const ox = nearOrigin.x * tile, oy = nearOrigin.y * tile
+      const falloff = ctx.createRadialGradient(ox, oy, tile * .6, ox, oy, tile * (b.movement.nearFieldTiles + .55))
+      falloff.addColorStop(0, '#080d1500')
+      falloff.addColorStop(1, '#080d15b8')
+      ctx.fillStyle = falloff
+      ctx.fillRect(x, y, w, h)
+    }
+    ctx.restore()
+  }
+
+  private hunterFog(ctx: Brush, view: View, visualTick: number) {
+    const { solid, width } = this.grid
+    if (this.memoryCells !== view.explored) {
+      this.memoryCells = view.explored
+      this.memoryPath = traceCells(view.explored, width)
+      this.memoryBorder = traceCells(view.explored, width, solid)
+    }
+    ctx.fillStyle = '#0e1923'
+    ctx.fill(this.memoryPath)
+    ctx.strokeStyle = '#304652'
+    ctx.lineWidth = 1.6
+    ctx.stroke(this.memoryBorder)
+
+    const key = view.near.join(',')
+    if (this.nearKey !== key) {
+      this.nearKey = key
+      this.nearPath = traceCells(view.near, width)
+      this.nearBorder = traceCells(view.near, width, solid)
+    }
+    this.litFloor(ctx, this.nearPath, .76, '#4096a332', view.own)
+    ctx.strokeStyle = '#7298a7'
+    ctx.lineWidth = 2.3
+    ctx.stroke(this.nearBorder)
+
+    const { sweep } = view
+    if (!sweep) return
+    const fade = clamp((visualTick - sweep.start - ticks(b.radar.expandSec)) / ticks(b.radar.geometryHoldSec), 0, 1)
+    if (fade >= 1) return
+    if (this.pulseCells !== sweep.cells) {
+      this.pulseCells = sweep.cells
+      this.pulsePath = traceCells(sweep.cells, width)
+      const reached = new Uint8Array(solid.length).fill(1)
+      for (const cell of sweep.cells) reached[cell] = 0
+      this.pulseBorder = traceCells(sweep.cells, width, reached)
+    }
+    this.litFloor(ctx, this.pulsePath, .8 * (1 - fade), `rgba(52,210,230,${.22 * (1 - fade)})`)
+    ctx.globalAlpha = 1 - fade
+    ctx.strokeStyle = '#5cf2ff4c'
+    ctx.lineWidth = 5
+    ctx.stroke(this.pulseBorder)
+    ctx.strokeStyle = '#a3f5ff'
+    ctx.lineWidth = 1.4
+    ctx.stroke(this.pulseBorder)
+    circle(ctx, sweep.point.x * tile, sweep.point.y * tile, 13, '#b6fcf7a0', 1.4)
+    ctx.globalAlpha = 1
+  }
+
+  private onScreen(x: number, y: number, margin: number) {
+    const sx = x * this.scale + this.x, sy = y * this.scale + this.y
+    return sx >= -margin && sy >= -margin && sx <= this.width + margin && sy <= this.height + margin
+  }
+
+  private play(ctx: Brush, view: View, t: number, visualTick: number) {
+    const { own, goals, exit, tick } = view
+    const sweep = view.sweep && visualTick - view.sweep.start < ticks(b.radar.expandSec + b.radar.geometryHoldSec) ? view.sweep : null
+    if (own.role === 'collector') {
+      this.hunterFog(ctx, view, visualTick)
+    }
+    for (const goal of goals) {
+      if (!this.onScreen(goal.x * tile, goal.y * tile, 72)) continue
+      if (own.role === 'collector') {
+        ctx.globalAlpha = goal.active ? .7 : .34
+        circle(ctx, goal.x * tile, goal.y * tile, 9, '#f5bc77', 1, [3, 5])
+        ctx.globalAlpha = 1
+      } else machine(ctx, goal.x * tile, goal.y * tile, goal.style, goal.progress, goal.active, t, goal.name.toUpperCase(), this.reduced || this.low)
+    }
+    if (exit && this.onScreen(exit.point.x * tile, exit.point.y * tile, 65)) {
+      if (own.role !== 'collector') exitDoor(ctx, exit.point.x * tile, exit.point.y * tile, exit.progress, this.map.exitName ?? true)
+      else circle(ctx, exit.point.x * tile, exit.point.y * tile, 9, exit.available ? '#67e1af90' : '#e5b08258', 1.1, [2, 4])
+    }
+    const event = view.venue.scheduled
+    if (own.role === 'debtor' && event && !event.warning && this.map.rule?.kind === 'hostel') {
+      ctx.fillStyle = '#0b192672'
+      ctx.fillRect(-this.x / this.scale, -this.y / this.scale, this.width / this.scale, this.height / this.scale)
+    }
+    if (own.role === 'debtor' && event && !event.warning && this.map.rule?.kind === 'metro' &&
+        this.onScreen(29 * tile, 5 * tile, 850)) {
+      ctx.save()
+      ctx.globalAlpha = .45
+      ctx.setLineDash([30, 12, 8, 12])
+      ctx.lineDashOffset = this.reduced ? 0 : -t * 60
+      line(ctx, '#ffe1a9', 2.1, tile * 3, tile * 5, tile * 57, tile * 5)
+      ctx.restore()
+    }
+    const parade = view.venue.procession
+    if (parade && (own.role !== 'collector' || Math.hypot(own.x - parade.x, own.y - parade.y) < 1.25)) {
+      const x = parade.x * tile, y = parade.y * tile
+      circle(ctx, x, y, tile * 1.65, '#ffda8e94', 2, [9, 7])
+      for (const offset of [-33, 0, 33]) {
+        oval(ctx, x + offset, y + 8, 16, 8, '#24122bba')
+        round(ctx, x + offset - 13, y - 22, 26, 26, 7, '#aa577c', '#ebad7c')
+        oval(ctx, x + offset, y - 20, 11, 7, '#f6bf7a')
+      }
+    }
+    for (const contact of view.contacts) this.contact(ctx, contact, visualTick)
+    if (view.npc && this.onScreen(view.npc.x * tile, view.npc.y * tile, 65)) {
+      character(ctx, view.npc.x * tile, view.npc.y * tile, 'librarian', 3, 0, t, true)
+      textAt(ctx, 'LIBRARIAN', view.npc.x * tile, view.npc.y * tile - 36, '#ebd2a8', '700 8px monospace')
+    }
+    for (const actor of [...view.actors, own].sort((a, b) => a.y - b.y)) {
+      const self = actor.id === own.id
+      const x = (self ? this.followed!.x : actor.x) * tile
+      const y = (self ? this.followed!.y : actor.y) * tile
+      if (!self && !this.onScreen(x, y, 65)) continue
+      if (self) {
+        const color = own.role === 'collector' ? '#a0eee7c0' : own.warned ? '#ff7b8fe0' : '#ffda99a6'
+        circle(ctx, x, y - 1, 17, color, 1.35, own.warned ? [3, 4] : [])
+        if (own.warned) textAt(ctx, `${Math.max(0, (own.due - tick) / hz).toFixed(1)}s`, x, y + 30, '#ffd3d4', '800 12px monospace')
+      }
+      const event = self && view.events.findLast(event => tick - event.tick < hz * .6 &&
+        (event.kind === 'tag' || event.kind === 'pass' || event.kind === 'warn' || event.kind === 'decoy'))
+      const charge = self && own.charging && own.role === 'debtor' && (goals.some(goal => goal.active &&
+        Math.hypot(goal.x - own.x, goal.y - own.y) <= b.objectives.interactionRadiusTiles) ||
+        exit?.available && own.loud > 0 && Math.hypot(exit.point.x - own.x, exit.point.y - own.y) <= b.objectives.interactionRadiusTiles)
+      const pose: Pose = !self || this.reduced ? undefined :
+        view.phase === 'receipt' ? this.roundPose : own.role === 'collector' && sweep ? 'scan' :
+          event && event.kind === 'tag' ? own.role === 'ghost' ? 'caught' : 'tag' :
+            event && event.kind === 'pass' ? event.message.startsWith('Incoming') ? 'warn' : 'pass' :
+              event && event.kind === 'warn' ? 'warn' : event && event.kind === 'decoy' ? 'decoy' : charge ? 'charge' : undefined
+      const size = own.role !== 'collector' && this.map.rule?.kind === 'toy' ? 1.05 : 1.17
+      character(ctx, x, y, actor.role, actor.palette, actor.angle, t, actor.moving && !this.reduced, self ? own.loud : 0,
+        size, view.mapId, pose)
+      if (actor.bot || !self) {
+        const tag = actor.bot ? `${actor.name.toUpperCase()} · BOT` : actor.name.slice(0, 18)
+        const tagWidth = tag.length * 5.8 + 6
+        round(ctx, x - tagWidth / 2, y - 82, tagWidth, 13, 2, '#251f30dc')
+        textAt(ctx, tag, x, y - 72.5, '#f3d9be', '700 8.8px monospace')
+      }
+      if (charge && own.loud > .2 && !this.reduced && !this.low) {
+        for (let i = 0; i < 4; i++) {
+          const rise = (t * 2 + i / 4) % 1
+          oval(ctx, x + 24 * Math.sin(i * 5 + rise * 2.4), y - rise * 45, 1.4, 1.4, '#ffce77')
+        }
+      }
+    }
+    for (const event of view.events) {
+      const age = (tick - event.tick) / hz
+      if (age > .95 || !event.at) continue
+      const { x, y } = event.at
+      if (!this.onScreen(x * tile, y * tile, 70)) continue
+      if (event.kind === 'pass' && event.to) {
+        const step = this.reduced ? 1 : Math.min(1, age * 2)
+        const xx = (x + (event.to.x - x) * step) * tile
+        const yy = (y + (event.to.y - y) * step) * tile - Math.sin(step * Math.PI) * 38 - 18
+        line(ctx, '#ff8f9ba0', 1.7, x * tile, y * tile - 12, xx, yy)
+        round(ctx, xx - 9, yy - 12, 18, 24, 2, '#ffded0', '#89394d')
+        textAt(ctx, 'ND', xx, yy + 2, '#853c54', '800 9px monospace')
+      }
+      if (event.kind === 'tag' || event.kind === 'escape') {
+        const color = event.kind === 'tag' ? '#e2aaf5' : '#a6ffce'
+        ctx.globalAlpha = 1 - age
+        for (let i = 0; i < (this.low ? 6 : 11); i++) {
+          const angle = i * tau / 11
+          oval(ctx, x * tile + Math.cos(angle) * (7 + age * 58), y * tile - 13 + Math.sin(angle) * (7 + age * 58), 3, 2, color)
+        }
+        ctx.globalAlpha = 1
+      }
+    }
+    return sweep === view.sweep ? view : { ...view, sweep }
+  }
+
+  private contact(ctx: Brush, contact: Contact, tick: number) {
+    const age = contactAge(contact, tick)
+    if (age >= 1) return
+    const { point, kind, radius } = contact
+    const x = point.x * tile, y = point.y * tile
+    if (!this.onScreen(x, y, (kind === 'bill' || kind === 'exit' ? radius * tile : 28) * this.scale)) return
+    const { color, label } = signalStyle[kind]
+    ctx.globalAlpha = 1 - age * .8
+    if (kind === 'bill' || kind === 'exit') {
+      const expanded = this.reduced ? 1 : .22 + .78 * Math.min(1, age * 1.9)
+      circle(ctx, x, y, radius * tile * expanded, color, kind === 'bill' ? 2.2 : 1.4, [8, 7])
+    } else if (kind === 'echo') {
+      circle(ctx, x, y, 14 + (this.reduced ? 0 : age * 8), color, 1, [1, 4])
+    }
+    drawSignal(ctx, kind, x, y, kind === 'ambient' ? 4 : 7)
+    textAt(ctx, label, x, y - 18, color, '800 9px monospace')
+    ctx.globalAlpha = 1
+  }
+}

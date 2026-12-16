@@ -1,0 +1,39 @@
+# Creative direction — premium original party game
+## Aesthetic target: Midnight Cartoon / Paperwork Panic
+Top-down orthographic game with slightly angled hand-painted prop faces and soft contact shadows, bold shapes, expressive original animated characters, filmic pools of light and crisp ink outlines. Readability like the best social party games; environmental atmosphere and strong location color identity like a well-designed city/sandbox game. Do not reproduce any commercial game's character, texture, map, typeface, menu, logo or exact layout. Not a flat pastel factory diorama, not a SaaS landing page, not a black canvas with rectangles. Use rich foreground props and distinct navigable rooms. Debtor maps visible and inviting; Collector darkness dramatic, not eye-straining. Real game visuals, no concept-art-only fake screenshots.
+
+### Design tokens
+Ink #0B0E16, dark panel #171D2A, paper #F4EBD6, outline #263348, cyan sonar #5CF2FF, coral debt #FF5269, amber charge #FFC247, mint success #67E1AF, muted steel #A9B6C9. Semantic colors only; pair with shape/label. Warm lamp highlights, neutral floors, map accents as in maps spec. Avoid cyan everywhere. 8px spacing base, 2px ink outlines on key HUD, 4–8px corners, textured paper only on receipts. Bold rounded licensed display font, legible sans body, monospace numbers/receipts; self-host or system fallback; record licenses. Large display title, no font files copied from proprietary products. Use responsive safe-area insets. Text contrast target WCAG AA for essential DOM UI; test actual canvas labels. Touch targets >=44 CSS px, focus visible, keyboard controls, accessible dialog semantics, no tiny labels.
+
+### Original assets to build
+- Logo: abstract receipt with radar cutout, strong wordmark and monochrome mark, favicon, original title screen illustration assembled from actual game assets.
+- Debtor sprite sheet: four directions or 8, idle/walk/run/tag/charge/pass/escape/ghost, mouth/face reacting to numeric loudness only (no sound type inference). Silhouette, color and optional symbol differentiate players. Original Collector silhouettes for each map, consistent gameplay hitbox. 6 cosmetic palettes, high-contrast symbols.
+- Tiles/props: 32–64 px base unit; hand-drawn or vector-to-texture atlas, floor variation, walls/occluders, readable interactable silhouettes, at least 10 unique environmental props per map. Machine states idle/charging/ready; exit locked/powering/open; cover, hazard, spawn marks. No reused generic rectangles with renamed labels. Depth sorting by feet, avoid props hiding collision boundaries.
+- Effects: scan rim, debt stamp, warning countdown, transfer receipt flyover, charge sparks, tag puff, ghost fade, exit confetti. All clarity-first, reduced-motion variants. No full-screen red flash or excess bloom. Audio cues original synthesized or licensed with provenance.
+
+## Screen-by-screen requirements
+| Screen | Composition and behavior |
+|---|---|
+| Boot | Tiny animated original mark, actual loading progress and recoverable error; no fake percentage. |
+| Title | Full-bleed real map scene behind centered/left title and three actions: Play, Join, Practice. 'Silence is expensive.' one line. Bottom unobtrusive Settings/Credits/Privacy. Real scene animates lightly, respect reduce-motion. |
+| Create/Join | Compact modal over world: display name (2–18 chars sanitized), 6-character room code, paste invite, Create private room. No login. Clear errors for expired/full/invalid. |
+| Lobby | Cozy illustrated waiting room; avatars standing by numbered ready spots, map carousel with actual previews, room code and Copy link, ready and host controls. Player count, rule/mode, mic status, input choice, kick/block. No giant dashboard grids. |
+| Mic setup | Explicit permission panel, live intensity meter and circular sonar preview, quiet/comfortable calibration, device selection where available, retry, button mode, headphones suggestion, mic stop, setting status and clear errors. No misleading privacy promises. |
+| Tutorial | 20–60s interactive practice (skip, replay). Walk behind cover, make quiet sound or hold button, see radar, charge, bill/pass with marked bot, escape. Do not require reading walls of text. |
+| Role reveal | Original title card + role silhouette + 2-word objective, short transition, skippable motion. |
+| Debtor HUD | Top center round time/remaining machine pips; top-left small role & status; top-right radar (authorized local contacts); bottom center compact debt bar with warning countdown & token count; contextual charge and explicit transfer; mobile thumb controls. World gets >75% of screen where feasible. |
+| Collector HUD | Nearly black world, visible own silhouette/near-field; reached-cell cyan sweep and marked echoes are the visual centerpiece; timer and remaining count; sonar cooldown ring, input meter, tag. No omniscient arrows. |
+| Ghost HUD | 'GHOST' label, 2 decoy charges, delayed/sanitized view, no live intelligence leak. |
+| Pause/settings | Offline pause only; online overlay does not pause server. Resume, controls, input, sound, visuals, accessibility, leave confirmation. Mic stop always reachable. |
+| Receipt | Thermal paper panel with actual ND ledger, events, comic award, team result and individual outcome; Replay highlight, Export clip if supported, Save receipt, Next round. No fake dB, no classified sounds. |
+| Match end | Role rotation and winner summary, actual round stories, vote next map/rematch, invite. No endless engagement prompts. |
+| Connection loss | Clear reconnect countdown/state, retained session token, retry or lobby, never silent freeze. |
+
+### Layout dimensions and HUD behavior
+Desktop baseline 1280x720/1440x900, minimum 1024x576 usable; phone portrait lobby 360x640+; gameplay supports landscape 640x360+ and usable portrait adaptive camera/HUD, no forced orientation unless documented fallback. Use 16px safe padding plus device insets, world canvas fills available viewport, no page scrolling during match, no hidden buttons under keyboard. HUD scales with CSS, canvas DPR caps of 1 on Low, 1.25 on Medium and 2 on High. Mobile joystick left (112px hit area), primary action right (64px), separate transfer (48px), noise hold reachable with other thumb; avoid requiring three simultaneous touches: tap-to-toggle charge when valid, or configurable noise latch with prominent stop; clear on visibility loss. Desktop WASD/arrows, Space tag/charge/decoy, E pass (select target), Q hold noise in button mode, Shift Whisper, Esc pause/settings; rebind, no browser shortcuts trapped outside match. Test pointer/touch cancellation, keyboard focus, rotation, reduced motion, color-vision and zoom.
+
+### Audio and polish
+Use soft synthesized ping, stamp, machine progress and footsteps; music in menu/results only default; no jump scares, no high-amplitude surprise, separate master/SFX/music sliders, mute, audio captions. Speaker-safe mode minimizes game cues when mic active; no audio feed to mic destination. Haptic optional, feature detect, no dependence on it. Map ambience may be off by default in-round. Record asset licenses. Add UI micro-animation 120–200ms, purposeful anticipation/impact, no long loading transitions. Verify gameplay clarity at 360px and muted clip.
+
+## Visual review gate
+Capture actual title, lobby, mic, role reveal, debtor and Collector screens at 1280x720 and 390x844/844x390; capture every map, active sonar, debt pass, exit, results, settings and reconnect. Inspect frames (not just save screenshots) for occlusion, typography, crop, character readability, color distinction, placeholder art, UI overlap, visual hierarchy and consistency. Compare to target: looks like a finished small indie game, not a tutorial dashboard. Iterate before expanding maps. Do not declare 'million-dollar quality' from static screenshots; request manual playtest.

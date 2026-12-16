@@ -1,0 +1,11 @@
+# NOISE DEBT privacy
+
+By default, the Noise button works without permission prompts. Microphone setup is optional. Local Web Audio measures relative loudness from samples, then the game calibrates, normalizes and quantizes that level. Private rooms receive a bounded integer level as part of gameplay input. Audio samples, waveforms, device identifiers, voices and camera data are absent from room messages and replay files. The game performs no sound classification and uses original synthesized effects.
+
+A private room processes display names, a cosmetic choice, room code, per-seat session token, authoritative position and match state. Each seat receives only its permitted view, including frozen anonymous sound contacts when rules allow. The server holds room and session state in memory, alongside short-lived connection-rate information. Rooms and seat recovery expire. Restarting the server discards all rooms. Hosting providers and reverse proxies may separately keep infrastructure or request logs, depending on how the host configures them.
+
+The browser stores preferences and offline cosmetic selection locally. Private-room recovery credentials live in session storage and are rotated after reconnect. Leaving explicitly clears them. Invitations share the room code. Challenge links share a validated map, mode and transfer setting. A locked room refuses new joins.
+
+Authorized replay capture is opt-in, limited to the most recent 15 seconds and capped by a memory limit. The view strips displayed participant names and identifiers, with generic aliases in shared files. The replay may include visible gameplay, the local player’s game HUD, neutral event captions and receipt totals. Clips capture only the game canvas, with no audio or camera track. Leaving or starting a new round releases capture memory. Opening an imported replay uses that file locally. Downloaded copies remain with their recipient. A native share sheet is opened only through a user action. The game does not upload, publish or track replay views.
+
+Analytics and public chat are absent from this build. A local host is responsible for who can reach its own instance. The server validates input bounds, but a modified client can generate valid numerical loudness without a microphone.

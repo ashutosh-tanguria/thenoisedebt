@@ -1,0 +1,23 @@
+# Privacy, safety, abuse and integrity
+## Data contract
+Mic permission UI: “Your microphone measures relative sound intensity on your device. Gameplay sends only a small intensity value and movement/actions to the room server. No microphone audio is recorded or sent. Use button mode any time.” This remains true for v1 clip export (game-only, no microphone/webcam). No WebRTC/voice chat. No AI or audio classifier. Avoid claiming all network data anonymous: display name, IP/connection metadata and room/session IDs can be personal data. No persistent tracking, account, device fingerprint, raw audio logs, waveform files, webcam, speech-to-text, or third-party SDK required. Server sees normalized levels transiently; do not retain per-player mic traces outside bounded in-memory simulation/replay, and replay contains authorized game events only. Optional aggregate analytics later requires explicit owner approval, privacy notice and actual consent/legal review where required. Default off; no ad SDK. Data retention: rooms ephemeral, server logs minimal operational counters, scrub tokens, names/IP where feasible, short configurable retention, no raw samples. User can clear local settings/clips, leave room and revoke permission in browser. Clip download local; sharing user initiated after preview. Never auto upload, automatically enable camera or record other voices.
+
+## Threat model and mitigations
+| Threat | Required mitigation |
+|---|---|
+| Hidden actor packet inspection | Explicit viewer projection, canary payload tests, no full state/deltas to all clients |
+| Position/speed/tag spoof | Server movement/collision/range/LOS/tick validation; reject client result claims |
+| Faked loudness | Clamp/rate limit/stale timeout; no trustworthy human sound claim, casual only; even server audio would not prove genuine human source |
+| Transfer spam/harassment | Limited tokens/cooldowns/no immediate return, target cap, optional disable, host kick/block; no reward for harassment |
+| Code enumeration/room raiding | Random room code, separate unguessable token, attempt limits, optional locked lobby, no public room index |
+| Replay/forged session | Session auth, action dedupe, sequence validation, token rotation, revoke on kick, origin validation |
+| XSS or injection | Strict schemas, textContent/escaped DOM, CSP where possible, no eval, no embedded scripts in map data, safe asset paths |
+| Flood/resource exhaustion | Payload cap, input/action limits, room/connection caps, bounded event queues, TTL, timeouts, cleanup, slow-client backpressure |
+| Ghost/spectator collusion | No live omniscient view, no spectator link during round, no server chat; external calls still possible, disclose casual trust model |
+| Accidental mic capture | User gesture, actual capture indicator, Stop mic, stop tracks at lifecycle, no auto re-enable after reconnect |
+| Sensory harm | Normal sound encouraged, no loud sudden sounds, volume limiter, reduce-motion/no flashing, optional haptics, equivalent button mode |
+| Personal data in clips | Game-only default, hide room code/name optional streamer alias, no auto share, preview and delete |
+
+Public rooms, webcam, voice chat, free-text chat, ranked mode, user-generated maps, payments and public leaderboards need a new threat/privacy/moderation review and explicit authorization. Public launch age rules and Indian/international child privacy, consent, platform terms, trademark, content and legal requirements need qualified review; no invented legal thresholds or compliance claim. Private prototype with friends first. Report/feedback route without collecting extra personal data; public moderation plan needed before strangers. Asset register: creator/source URL, license, modification, attribution, file path; no stolen game art or unlicensed music/fonts. Ensure no source tokens/credentials in ZIP or Git. Run dependency audit, inspect actual risks, don't auto-update breaking versions blindly. Secure production HTTPS/WSS; localhost okay for local mic; real phones on LAN need trusted HTTPS. No disabling browser security for production; test-only fake devices allowed.
+
+P04.1 keeps microphone device IDs and calibration local to the current browser session. The byte-level intensity sent with fresh input has no device identifiers. A muted, stopped, switched or disconnected capture drops out of active input. Current Collector snapshots include only sight-authorized actors, static explored/reached cells and specifically authorized, quantized anonymous contacts. Viewer-local event and contact sequences preserve this boundary through deltas and recovery.

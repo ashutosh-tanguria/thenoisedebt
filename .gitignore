@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+*.webm
+*.mp4
+*.log
+checkpoints/
+releases/
+*.ndreplay
+__pycache__/
+

@@ -1,0 +1,38 @@
+{
+  "name": "noise-debt",
+  "version": "0.3.0-preview.1",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^22.12.0 || >=24.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace @noise-debt/game",
+    "build": "npm run typecheck && npm run build --workspace @noise-debt/game && npm run build:server",
+    "start": "npm run preview --workspace @noise-debt/game",
+    "health": "npm run health --workspace @noise-debt/server",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/unit/*.test.ts",
+    "validate:maps": "tsx --test tests/unit/map.test.ts",
+    "test:e2e": "playwright test",
+    "test:load": "tsx tests/local-load.ts",
+    "rooms": "npm run start --workspace @noise-debt/server",
+    "test:rooms": "tsx --test tests/integration/*.test.ts",
+    "dev:rooms": "node scripts/local-rooms.mjs",
+    "start:rooms": "node apps/server/dist/apps/server/src/index.js --game",
+    "build:server": "tsc -p apps/server/tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "22.19.1",
+    "eslint": "9.39.5",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

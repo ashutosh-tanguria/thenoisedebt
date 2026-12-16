@@ -1,0 +1,10 @@
+# Known issues and open review
+
+- P11 release gates remain open for physical microphone walkthrough and owner review of the actual gameplay art. The screenshots and controlled signals are technical evidence.
+- Physical microphones, wired and Bluetooth headsets, Android, iPhone, and cross-device trusted HTTPS remain unverified. Microphone automation uses synthetic Web Audio, and touch automation uses emulated viewports. WebKit could not launch on this host.
+- Human balance, novice onboarding, visual acceptance and exit camping require owner review. Exits have multiple approaches that converge on one trigger. A human Collector can test whether the approach spacing gives Debtors enough counterplay.
+- Collector darkness and actors use Canvas 2D. Debtor terrain can use Pixi WebGL where the probe succeeds, with Canvas fallback. Low targets a ~30 Hz world-paint cap. Physical GPU and thermal behavior remain open.
+- Orbital pressure cycles move the rider between authored safe cells. The terrain gap stays sealed to walking and sound. This preview uses pressure-cycle transit rather than physical doors that other actors can walk through.
+- Replays retain the latest authorized window. Old events leave the buffer, and an export may retain a shorter window around a selected highlight. The WebM sample is silent. MP4 support and native share-sheet behavior remain device-dependent.
+- Rooms live in memory. An unlocked invite admits anyone with the code. The server validates numeric intensity but a modified client can send its own valid value. Public matchmaking, ranking, expansion maps and public hosting remain outside this preview.
+- The latest full 27-case Chromium run passed 24, skipped the opt-in frame-cadence case, and failed two multiplayer timing checks (Collector movement and mobile ready-state). The two-client rematch and 250 ms recovery passed in focused runs. A headless software-renderer sample reached 50 ms browser-frame p95 in one client and 33.4 ms in the other; sustained device performance remains unqualified.

@@ -1,0 +1,140 @@
+{
+  "version": "v1-p04.1-radar",
+  "simulation": {
+    "tickHz": 20,
+    "snapshotHz": 20,
+    "inputHz": 20,
+    "interpolationMs": 100,
+    "staleInputMs": 250
+  },
+  "room": {
+    "minPlayers": 2,
+    "maxPlayers": 8,
+    "defaultRounds": 3,
+    "roleRevealSec": 5,
+    "hideStartSec": 10,
+    "huntSecSmall": 150,
+    "huntSecLarge": 180,
+    "receiptSec": 20,
+    "reconnectGraceSec": 15,
+    "lobbyIdleSec": 600,
+    "emptyIdleSec": 120,
+    "codeLength": 6
+  },
+  "movement": {
+    "debtorTilesPerSec": 4,
+    "collectorTilesPerSec": 4.5,
+    "tagRadiusTiles": 0.8,
+    "tagCooldownSec": 0.8,
+    "nearFieldTiles": 1.25,
+    "debtorSightTiles": 6
+  },
+  "audio": {
+    "quietCalibrationSec": 3,
+    "comfortableCalibrationSec": 2,
+    "minDynamicRangeDb": 8,
+    "rangeClampDb": [
+      12,
+      40
+    ],
+    "noiseMarginDb": 2,
+    "attackMs": 70,
+    "releaseMs": 180,
+    "activeThreshold": 0.2,
+    "inactiveThreshold": 0.12,
+    "buttonLevel": 0.6,
+    "buttonMaxLevel": 0.85,
+    "variationGateEnabled": false,
+    "comfortableLevel": 0.65
+  },
+  "radar": {
+    "baseRadiusTiles": 2,
+    "gainRadiusTiles": 4,
+    "cooldownSec": 1.5,
+    "expandSec": 0.45,
+    "revealSec": 0.8,
+    "ambientThreshold": 0.35,
+    "ambientCooldownSec": 1.2,
+    "ambientMaxReachTiles": 7,
+    "ambientContactSec": 0.6,
+    "contactQuantizationTiles": 0.5,
+    "maxRadiusTiles": 6,
+    "geometryHoldSec": 0.35,
+    "ambientMinReachTiles": 4,
+    "scanOriginContactSec": 0.6,
+    "markerRadiusTiles": 0.5,
+    "windupSec": 0.2
+  },
+  "debt": {
+    "capND": 100,
+    "ambientNDPerSec": 4,
+    "chargePremiumPerUnit": 0.8,
+    "billDelaySec": 12,
+    "warningSec": 3,
+    "billRadiusBase": 2,
+    "billRadiusGain": 8,
+    "transferRadiusTiles": 1.5,
+    "transferDelaySec": 3,
+    "transferTokens": 2,
+    "transferCooldownSec": 25,
+    "noReturnSec": 10,
+    "repeatTargetCooldownSec": 20,
+    "imminentRejectSec": 0.5,
+    "maxUniqueChainHolders": 3,
+    "whisperInputMultiplier": 0.65,
+    "whisperChargeMultiplier": 0.75,
+    "billContactSec": 1.4,
+    "billQuantizationTiles": 1
+  },
+  "objectives": {
+    "smallPlayersMax": 3,
+    "smallCount": 2,
+    "smallCapacity": 70,
+    "largeCount": 3,
+    "largeCapacity": 100,
+    "maxChargeUnitsPerSec": 20,
+    "interactionRadiusTiles": 1.5,
+    "exitEffectiveInputThreshold": 0.35,
+    "exitRequiredSec": 8,
+    "exitPauseGraceSec": 2,
+    "exitDecayPerSec": 0.25,
+    "exitPulseIntervalSec": 1,
+    "exitPulseContactSec": 1.4
+  },
+  "ghost": {
+    "decoyCharges": 2,
+    "decoyCooldownSec": 8,
+    "placementTiles": 3,
+    "decoyLevel": 0.6
+  },
+  "hideAndSeek": {
+    "zoneHintIntervalSec": 35
+  },
+  "limits": {
+    "maxInputMessagesPerSec": 30,
+    "maxActionsPerSec": 8,
+    "maxInputBytes": 2048,
+    "replayHistorySec": 15,
+    "replayMemoryMB": 4,
+    "maxHighlights": 3
+  },
+  "release": {
+    "requiredMaps": [
+      "midnight_library",
+      "hostel_block_c",
+      "night_metro",
+      "endless_wedding",
+      "orbital_quiet",
+      "toy_room"
+    ],
+    "expansionMaps": [
+      "dream_maze",
+      "last_night_fair"
+    ],
+    "publicMatchmaking": false,
+    "ranked": false,
+    "micRecording": false,
+    "webcam": false,
+    "analytics": false
+  }
+}
