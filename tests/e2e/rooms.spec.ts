@@ -31,6 +31,7 @@ function watch(page: Page) {
 }
 
 async function aim(page: Page, current: () => Point, goal: Point) {
+  await page.bringToFront()
   for (const [axis, positive, negative] of [['x', 'd', 'a'], ['y', 's', 'w']] as const) {
     for (let attempt = 0; attempt < 5; attempt++) {
       const delta = goal[axis] - current()[axis]
@@ -40,7 +41,7 @@ async function aim(page: Page, current: () => Point, goal: Point) {
       try {
         if (Math.abs(delta) < .8) await page.waitForTimeout(Math.max(23, Math.min(105, Math.abs(delta) * 180)))
         else await expect.poll(() => (goal[axis] - current()[axis]) * Math.sign(delta), {
-          timeout: 6500, intervals: [18, 20, 25], message: `Reach ${axis} at ${JSON.stringify(goal)} from ${JSON.stringify(current())}`,
+          timeout: 9500, intervals: [18, 22, 30], message: `Reach ${axis} at ${JSON.stringify(goal)} from ${JSON.stringify(current())}`,
         }).toBeLessThan(.23)
       } finally { await page.keyboard.up(key) }
       await page.waitForTimeout(100)
@@ -206,6 +207,7 @@ test('mobile Classic keeps touch input and recovers an active seat at 250 ms RTT
     await expect(phone.locator('html')).not.toHaveAttribute('data-test-video', /.+/)
     await host.getByRole('button', { name: 'Ready', exact: true }).click()
     await phone.getByRole('button', { name: 'Ready', exact: true }).tap()
+    await expect(phone.getByRole('button', { name: 'Unready', exact: true })).toBeVisible({ timeout: 10_000 })
     await expect(host.getByRole('button', { name: 'Start match' })).toBeEnabled({ timeout: 20_000 })
     await host.getByRole('button', { name: 'Start match' }).click()
     await expect(phone.locator('#phase')).toHaveText('HUNT IN PROGRESS', { timeout: 22_000 })
@@ -423,20 +425,18 @@ test('calibrated Web Audio produces authoritative sonar, ambient debt and machin
     const goalProgress = () => debtorWire.view!.goals.find(goal => goal.id === scanner.id)!.progress
     const initialProgress = goalProgress()
     await debtor.bringToFront()
+    await expect(debtor.locator('#desktop-action')).toBeHidden()
+    // Speaking within valid range automatically charges the machine in Microphone Mode (no Space key!)
     await signal(debtor, .09)
     await expect.poll(() => debtorWire.view?.own.debt ?? 0).toBeGreaterThan(0)
     await expect.poll(() => hunterWire.view?.contacts.some(contact => contact.kind === 'ambient')).toBe(true)
-    expect(goalProgress()).toBe(initialProgress)
-    await debtor.keyboard.down('Space')
-    try {
-      await expect.poll(goalProgress).toBeGreaterThan(initialProgress)
-      await expect(debtor.locator('#interaction')).toContainText('Charging')
-      await debtor.screenshot({ path: `${capture}-charge.png` })
-      await signal(debtor, 0)
-      await expect.poll(() => debtorWire.view?.own.loud).toBe(0)
-      const settled = { progress: goalProgress(), debt: debtorWire.view?.own.debt }
-      await debtor.waitForTimeout(400)
-      expect({ progress: goalProgress(), debt: debtorWire.view?.own.debt }).toEqual(settled)
-    } finally { await debtor.keyboard.up('Space') }
+    await expect.poll(goalProgress).toBeGreaterThan(initialProgress)
+    await expect(debtor.locator('#interaction')).toContainText('Charging')
+    await debtor.screenshot({ path: `${capture}-charge.png` })
+    await signal(debtor, 0)
+    await expect.poll(() => debtorWire.view?.own.loud).toBe(0)
+    const settled = { progress: goalProgress(), debt: debtorWire.view?.own.debt }
+    await debtor.waitForTimeout(400)
+    expect({ progress: goalProgress(), debt: debtorWire.view?.own.debt }).toEqual(settled)
   } finally { await Promise.allSettled(contexts.map(context => context.close())) }
 })

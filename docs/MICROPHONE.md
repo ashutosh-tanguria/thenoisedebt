@@ -1,27 +1,77 @@
-# Verify the physical microphone
+# Microphone setup, verification, and troubleshooting guide
 
-Open [NOISE DEBT](http://127.0.0.1:5174/) in Chromium or Firefox. Use headphones if the speakers are feeding back into your input.
+NOISE DEBT is designed to be played hands-free in **Microphone Mode**: speak naturally to generate noise, charge machines (as a Debtor), and trigger acoustic sonar (as a Collector). There is **no push-to-talk**, **no `Q` key**, and **no holding `Space` to charge** in Microphone Mode.
 
-1. Choose **Set up microphone** on the title screen, then **Calibrate microphone**. Allow microphone access. Under **Microphone**, pick the hardware you want to use. Selecting a different device starts a fresh calibration.
-2. Remain quiet for room tone. When prompted, speak naturally for two seconds. Once you see **Calibrated**, speak and watch the meter and acoustic preview. Try a softer voice, your usual voice and a slightly stronger voice. Stop speaking and check that the meter falls and the preview rearms after cooldown.
-3. Choose **Use microphone**. Select **Field Training → Collector → Enter library**. Wait for **Hunt in progress**, then speak with your hands off the keyboard. Check the meter, scan radius and cyan sweep. Keep speaking through a cooldown to check that there is one scan. Go quiet, wait for **READY**, then speak again.
-4. Return to the title via game settings. This releases the hardware. Set up the microphone again and choose **Field Training → Debtor → Enter library**. At the Returns scanner, speak with **Charge** released and check that only debt rises. Hold **Space** or tap **Charge**, then speak and check that the station progress also rises. Stop speaking and check that progress stops while the bill countdown continues.
-5. Open **Private Rooms** with a second person. Each player can calibrate independently through lobby settings. Repeat both roles and have the Collector listen for a nearby Debtor’s ambient contact. Test a tab switch and a temporary network interruption. The microphone should resume with fresh samples when you return. Changing devices requires a new calibration.
+> **Privacy guarantee:** NOISE DEBT measures **relative numeric loudness only** (`0..255`) inside your browser. It performs **zero** speech recognition, transcription, voice identification, AI sound classification, audio recording, raw audio upload, or voice chat. Replays, PNG receipts, and vertical clips never contain microphone audio.
 
-**Button Mode** is available through **Use button input**. It uses Q (or your bound key) and the touch Noise control. Stopping or losing the microphone leaves Microphone Mode selected. It needs a new calibration or an explicit switch to Button Mode.
+---
 
-## If a stage fails
+## 1. First-time setup & calibration
 
-| What you see | What to check |
+Open [http://127.0.0.1:5174/](http://127.0.0.1:5174/) in Chromium or Firefox (use headphones if speakers feed back into your microphone).
+
+1. On the title screen, click **Set up microphone** (or open **Settings → Microphone setup & noise input**).
+2. Click **Calibrate microphone** and allow browser microphone permission when prompted.
+3. If you have multiple inputs, pick your hardware under **Microphone** (your choice is remembered for future visits; changing devices starts a fresh calibration).
+4. **Step 2 — Room tone (3 s):** Stay comfortably quiet while the game measures your room's ambient noise floor.
+5. **Step 3 — Voice level (2 s):** Speak at a normal, comfortable volume (no need to shout!).
+6. **Step 4 — Live verification:** Once you see **Calibrated**, speak and watch:
+   - The horizontal intensity bar, `%` level, relative `dBFS` reading, peak-hold marker, and signal band (`SILENT` / `QUIET` / `SOUND DETECTED` / `SPEAKING` / `LOUD SIGNAL`).
+   - The live **Sonar preview** grid responding with intensity-scaled acoustic sweeps (`2 + 4L`, capped at `6` tiles).
+7. Click **Use microphone** to enter **Microphone Mode**.
+
+---
+
+## 2. How Microphone Mode works in a match
+
+The live microphone meter is mounted directly below the **Radar** in the upper-right HUD cluster (`MIC LIVE`, `QUIET ━━●━━ LOUD`, `LEVEL: %`, `dBFS`, and signal band).
+
+### As a Debtor
+- **Silence:** No noise generated, no Noise Debt added, charging stops.
+- **Speaking naturally:** Generates proportional noise and delayed Noise Debt.
+- **Automatic machine charging:** Walk within interaction range and line of sight of a machine (e.g., Returns Scanner, Dhol Station, Water Cooler), powered Exit, or the Wedding DJ Console and **simply speak**. Louder valid voice input charges faster; stopping speech pauses charging immediately. No `Space` or `Q` key is needed.
+- **Whisper (`Shift`):** Reduces your effective noise radius and debt rate when you need quieter movement.
+- **Airlocks (Orbital Station Quiet):** Press `Space` (`Cycle`) explicitly so stray sounds never accidentally lock you into an airlock cycle.
+
+### As a Collector
+- **Automatic sonar:** Wait for `SONAR: READY` (on the upper-right cluster and bottom bar), then **speak above the threshold marker** (`0.2 s` windup).
+- The server fires an authoritative acoustic pulse (`2 + 4L` tiles, max `6` tiles), illuminates reachable corridors, and plots **frozen echoes** (`0.8 s`) on both the world and the Radar.
+- **Quiet rearm & cooldown:** Holding a continuous sound does not spam sonar. After a scan (`1.5 s` cooldown), briefly return to silence until the HUD shows `READY`, then speak again.
+- **Tagging:** Move close with line of sight and press `Space` (or tap **Tag** on touch).
+
+---
+
+## 3. Button Mode (accessibility alternative)
+
+You can switch to **Button Mode** at any time via **Settings → Use button input** (no microphone permission required):
+- **Desktop:** `W A S D` / Arrows move · `Q` Noise · `Space` Charge / Tag / Decoy / Cycle · `Shift` Whisper · `E` Pass bill · `Esc` Pause/Settings.
+- **Touch / Mobile:** Left virtual joystick · **Noise**, **Charge / Tag / Decoy**, **Whisper**, and **PASS** buttons.
+
+The game never silently switches away from Microphone Mode. If microphone capture fails or is denied, the error is explained and **Use button input** is offered explicitly.
+
+---
+
+## 4. Physical microphone owner walkthrough
+
+Because automated tests use synthetic Web Audio streams, verify physical hardware with these steps:
+
+1. **Calibration & Live Meter:** Complete setup with your real microphone. Verify silence rests near `0%` (`SILENT`/`QUIET`), soft speech moves into `SOUND DETECTED`, normal speech moves into `SPEAKING`, louder speech peaks cleanly, and stopping speech drops back smoothly.
+2. **Collector Solo (`Field Training → Collector`):** Keep your hands off `Q`. Speak once when `HUNT IN PROGRESS` starts — verify automatic sonar sweep, radar update, `COOLING 1.5s`, quiet rearm (`QUIET TO REARM` → `READY`), and a second sweep on a new spoken burst.
+3. **Debtor Solo (`Field Training → Debtor`):** Stand beside the Returns Scanner with hands off `Q` and `Space`. Speak naturally — verify `Returns scanner · Charging` activates automatically, progress rises, debt accrues, and stopping speech stops charging immediately.
+4. **Private Room (2 browsers / 2 players):** Calibrate both players in lobby settings, start a Classic Escape round, and verify Debtor speech creates ambient sound contacts for the nearby Collector, automatic charging works over the network, and tab-switching/reconnection resumes cleanly.
+
+---
+
+## 5. Troubleshooting
+
+| Symptom | What to check |
 |---|---|
-| Browser permission denied or blocked | In the address bar’s site permissions, allow microphone access. Reload if the browser requests it, then calibrate again. |
-| No device listed or flat input | In Ubuntu **Settings → Sound → Input**, select your microphone and check its input meter and mute. Back in the game, select the matching device. An attached Bluetooth headset can be the system default even when the built-in mic is the one you intend to use. |
-| Audio paused or samples stall | Open game settings and choose **Resume microphone** if offered. Bring the game into the foreground. Check hardware mute and site permission, then recalibrate if needed. |
-| Calibration cannot find a usable range | Keep quiet for the first prompt and speak normally for the second. Select a different input if the meter stays flat. Adjust sensitivity after a successful calibration if ordinary speech consistently falls short or nearby room noise triggers it. |
-| Meter moves but Collector does not scan | Check that the hunt has started and the sonar says **READY**. The line on the meter is the activation threshold. Speak long enough to clear the 0.2-second windup. After a pulse, go quiet and allow the 1.5-second cooldown to finish. The orbital exterior blocks sonar. |
-| Meter and debt rise but machine stays idle | Play Classic Escape. Get within reach and line of sight of a valid machine or powered exit and hold **Charge** while speaking. Look for the interaction prompt next to the debt meter. |
-| Localhost works but LAN/mobiles do not | Use a trusted HTTPS origin and WSS for rooms accessed from another device. Plain HTTP to a LAN IP generally lacks the secure context needed for capture. On a phone, `localhost` refers to that phone. |
+| Permission denied or blocked | Click the browser address bar lock/site-settings icon, allow **Microphone**, reload if prompted, and click **Calibrate microphone**. |
+| Meter stays flat / wrong input selected | Open system Sound Settings (e.g., Ubuntu **Settings → Sound → Input**), verify the mic is unmuted and moving, then select that exact device in **Settings → Microphone**. Bluetooth headsets often override the default input. |
+| `MIC PAUSED` or audio suspended | Click or tap anywhere in the game window (auto-resumes `AudioContext`), or click **Resume microphone** in Settings. Ensure the tab is in the foreground. |
+| Calibration says "No usable voice range" | Stay quiet during the 3-second Room tone phase and speak steadily during the 2-second Voice phase. Check hardware mute switches or lower background fan/speaker noise. |
+| Collector meter moves but sonar does not fire | Confirm the round is in `HUNT IN PROGRESS`, sonar says `READY`, and your level crosses the white threshold line on the meter for at least `0.2 s`. After a pulse, pause briefly in silence to rearm. (Orbital's exterior vacuum blocks sonar.) |
+| Debtor meter moves but machine does not charge | Confirm you are playing **Classic Escape** and stand within interaction reach + clear line of sight until the interaction banner shows `Speak to charge`. |
+| Works on `127.0.0.1` but not on LAN / phone | Browsers require a **Secure Context** (`https://` or `localhost`) for `getUserMedia`. Serve over trusted HTTPS/WSS when playing from a phone or second computer on LAN. |
 
-Expand **Microphone diagnostics** in Settings to check permission, secure context, selected track, actual browser-reported processing settings, sample count and time, RMS, relative level, and sonar state. Gameplay is paused or input is neutral while Settings is open. The standalone preview uses the same windup, cooldown, rearming and sound propagation rules on a small test grid.
-
-The volume processing stays on the client. The room receives the same integer level field as Button Mode. Replays and vertical exports use game data and canvas frames. [Web Audio](https://www.w3.org/TR/webaudio/) · [Media Capture and Streams](https://www.w3.org/TR/mediacapture-streams/)
+Expand **Settings → Microphone diagnostics** to inspect permission state, processor (`audioworklet` or `analyser`), actual browser-applied track constraints (`sampleRate`, `channelCount`, `autoGainControl`, `noiseSuppression`, `echoCancellation`), raw/smoothed RMS, dBFS, noise floor, processed window count, and per-window CPU work.

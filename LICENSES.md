@@ -28,6 +28,7 @@ Title artwork brief. A midnight municipal library with dark oak card catalogues,
 | `apps/game/public/art/debtor-front.webp` | ImageGen generated the eight original roster heads as one sheet using the project’s title key art as style reference. Cropped and normalized into 96 × 96 cells for the in-game rig and cast selection. |
 | `apps/game/public/art/debtor-profile.webp` | ImageGen used the front sheet as reference to produce the same eight profiles. Extracted the transparent silhouettes and normalized the cells. The render rig mirrors the profile for west and draws the rear-facing angles. |
 | `apps/game/public/art/wedding-mandap.webp` | ImageGen generated the original ceremony stage using the title key art as style reference. Cropped and optimized for the existing dais footprint. |
-| `apps/game/src/render/castArt.ts`, `headArt.ts`, `venueDecor.ts`, `venueArt.ts`, `libraryArt.ts` | Original workspace rig, Collector uniforms, fixture illustrations, materials and lighting. |
+| `apps/game/src/render/castArt.ts`, `headArt.ts`, `venueDecor.ts`, `venueArt.ts`, `libraryArt.ts`, `scope.ts` | Original workspace rig, Collector uniforms, fixture illustrations, materials, radar oscilloscope and lighting. |
+| `apps/game/public/mic-worklet.js`, `apps/game/src/audio/microphone.ts`, `levels.ts`, `synth.ts` | Original workspace AudioWorklet RMS level processor, adaptive level meter, and 4-bus procedural Web Audio synthesizer. |
 
 These ship as owner preview assets. Public distribution terms await owner choice.

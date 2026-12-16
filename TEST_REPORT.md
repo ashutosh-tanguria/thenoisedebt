@@ -179,3 +179,41 @@ Ubuntu 26.04.1 LTS, Node 22.22.1, npm 9.2.0. The workspace still has no Git meta
 The first full-browser attempt exposed a test expectation that incorrectly expected Button Mode to activate automatically after microphone disconnection. The app intentionally keeps Microphone Mode selected; the test now explicitly selects **Use button input** before asserting a button-driven sweep. The room tests now wait for visible/ready states and perform frame sampling after movement. Those focused paths pass, but the complete browser suite has not passed cleanly in one run. Latest two-browser Canvas software-renderer samples ranged from 16.8 to 50 ms browser-frame p95 and 19.2 to 40.3 ms paint p95; these short headless measurements are not hardware or thermal qualification.
 
 Physical microphone use in both roles and a real private room, owner review of the Wedding comparison and game art, physical mobile controls, cross-device trusted HTTPS, and human balance review remain open. Do not advance past the P11 owner review gate until those checks are recorded.
+
+---
+
+## 0.3.0-preview.1 complete finish verification · 2026-12-16
+
+Host: Ubuntu Linux, Intel Core i3-1115G4 @ 3.00 GHz (4 logical CPUs), 7 GiB RAM. Node `v22.22.1`, npm `9.2.0`, Vite `7.3.8`, TypeScript `5.9.3`, Playwright `1.65.2`. Repository synchronized with `https://github.com/ashutosh-tanguria/thenoisedebt.git` (`main`).
+
+| Suite | Command | Result |
+|---|---|---|
+| Lint & Typecheck | `npm run lint && npm run typecheck` | Pass (0 errors, 0 warnings). |
+| Production build | `npm run build` | Pass. Client bundle `index.js` 76.98 kB gzip, CSS 9.10 kB gzip; server compiled cleanly. |
+| Unit tests | `npm test` | **37/37 pass** (2.0 s). Includes new `Meter` peak-hold decay, signal bands, dBFS formatting, and bounded adaptive noise-floor tracking. |
+| Map validation | `npm run validate:maps` | **6/6 venues pass**. |
+| WebSocket rooms | `npm run test:rooms` | **12/12 pass** (49.9 s). 8-seat tick sample p50 `0.43 ms`, p95 `1.08 ms`, p99 `1.51 ms`, 0 dropped ms, RSS `127 MiB`. Live 100 ms RTT: tick p50/p95/p99 `1.00 / 1.66 / 1.98 ms`; 250 ms RTT: `1.00 / 1.54 / 1.86 ms`. |
+| Offline load | `npm run test:load` | **12 sequential 8-player rounds across all 6 venues** (28,327 ticks in 1,691 ms): tick p50 `0.042 ms`, p95 `0.142 ms`, p99 `0.298 ms`, RSS `122 MiB`. |
+| Chromium production E2E | `NOISE_DEBT_PREVIEW=1 NOISE_DEBT_MEASURE=1 NOISE_DEBT_EVIDENCE_DIR=docs/evidence/p11/after npx playwright test` | **28/28 pass** (27/28 on initial run; 1 test assertion updated for Field Training objective text, then verified passing alongside refreshed mobile & venue checks). |
+| Firefox production E2E | `NOISE_DEBT_PREVIEW=1 NOISE_DEBT_EVIDENCE_DIR=tests/visual/preview-1/firefox npx playwright test --browser firefox ...` | **5/5 pass** (title/settings/keyboard, mic permission denial, hands-free Debtor voice charging, Night Metro, Wedding That Never Ended). |
+
+### Measured browser performance & latency (2026-12-16)
+
+- **Single-browser Collector (1280×720, Medium, Canvas 2D software fallback):** 241 frames / 4,000 ms — browser p50 `16.7 ms`, p95 `16.7 ms` (60.0 FPS); world paint p50 `16.6 ms`, p95 `17.2 ms`; render cost p50 `0.5 ms`, p95 `0.9 ms`; terrain build `43.2 ms`; JS heap `10 MiB`.
+- **Two-browser simultaneous match (1280×720, Medium):**
+  - Collector: 240 frames — browser p50/p95 `16.7 / 16.7 ms`, paint p50/p95 `16.7 / 17.3 ms`, render cost `0.4 / 0.8 ms`, heap `10 MiB`.
+  - Debtor: 240 frames — browser p50/p95 `16.7 / 16.7 ms`, paint p50/p95 `16.7 / 17.4 ms`, render cost `0.4 / 0.7 ms`, heap `10 MiB`.
+  - App bytes across full match + rematch: host `51.4 kB` up / `77.9 kB` down; guest `51.5 kB` up / `127.8 kB` down.
+- **Synthetic microphone latency & ranges:** Local HUD meter activation `64 ms`; authoritative server sonar sweep visible `315 ms` (includes binding `200 ms` windup). Verified sweep radii: `[3.2, 4.5, 6.0]` tiles across low, normal, and capped levels.
+- **Hands-free voice charging verified (Chromium + Firefox, solo + online):** In Microphone Mode, `#desktop-noise` and `#desktop-action` are hidden; speaking within range of the Returns Scanner automatically triggers authoritative machine charging without pressing `Space` or `Q`, and returning to silence immediately stops charging and debt accrual.
+
+### Visual inspection & defects fixed
+
+Actual screenshots in [docs/evidence/p11/after/](docs/evidence/p11/after/) were inspected directly across all 19+ required scenes (title, character selection, Debtor, Collector, live microphone meter, radar with sonar, all 6 venues including Wedding mandap, machine charging, debt transfer, ghost decoy, victory receipt, defeat receipt, mobile portrait, mobile landscape). Visual inspection caught and fixed:
+1. Mobile portrait (`390×844`) right-edge clipping of the upper-right mic meter and pause-button overlap with the center clock — fixed with `minmax(0, 1fr)` grid tracks and docked pause button; re-captured and visually verified clean.
+2. Mobile landscape (`844×390`) two-line badge wrapping inside `.mic-hud` — fixed width and `white-space: nowrap`; re-captured and verified clean.
+
+### Open physical/manual acceptance gates
+
+Automated microphone checks use synthetic Web Audio streams; **physical microphone hardware verification** (built-in, USB, wired/Bluetooth headsets), **owner visual/balance sign-off**, and **physical mobile device / trusted HTTPS LAN testing** remain explicit manual gates documented in [docs/MICROPHONE.md](docs/MICROPHONE.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+

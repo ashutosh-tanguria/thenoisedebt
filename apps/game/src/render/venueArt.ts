@@ -398,6 +398,11 @@ function metroFloorDetails(ctx: Brush) {
   // Painted floor route lines guiding between concourses and platform
   line(ctx, '#68d4e066', 4, 8 * tile, 11 * tile, 8 * tile, 19 * tile, 52 * tile, 19 * tile, 52 * tile, 11 * tile)
   line(ctx, '#ffab5e66', 4, 22 * tile, 10 * tile, 22 * tile, 18 * tile)
+  // Maintenance service bay utility grate & safety stencil
+  const mx = 17.5 * tile, my = 18.2 * tile
+  round(ctx, mx - 32, my - 18, 64, 36, 4, '#243142', '#708ea388')
+  for (let gx = mx - 24; gx <= mx + 24; gx += 8) line(ctx, '#111926', 2, gx, my - 14, gx, my + 14)
+  textAt(ctx, 'BAY 04', mx, my + 28, '#ffbe6688', '700 8.5px monospace')
 }
 
 function hostelFloorDetails(ctx: Brush) {
@@ -407,12 +412,15 @@ function hostelFloorDetails(ctx: Brush) {
     round(ctx, x - 16, y - 4, 32, 10, 2, '#3d2f2b', '#c49b72')
     textAt(ctx, label, x, y + 4, '#f2d9b6', '700 8px monospace')
   }
-  // Common room carrom board rug detail
-  const cx = 24 * tile, cy = 14 * tile
-  round(ctx, cx - 34, cy - 28, 68, 56, 6, '#3b5954', '#c9a677')
-  round(ctx, cx - 22, cy - 22, 44, 44, 3, '#ebd4ad', '#593c34')
-  oval(ctx, cx, cy, 8, 8, '#c95e6b88')
-  for (const [ox, oy] of [[-17, -17], [17, -17], [-17, 17], [17, 17]]) oval(ctx, cx + ox, cy + oy, 3, 3, '#261e29')
+  // Common room woven durrie rug & carrom board lounge detail
+  const cx = 21.5 * tile, cy = 22.8 * tile
+  round(ctx, cx - 54, cy - 34, 108, 68, 6, '#3b5752', '#c9a67788')
+  for (let ry = cy - 26; ry <= cy + 26; ry += 13) line(ctx, '#e8c48e33', 2, cx - 48, ry, cx + 48, ry)
+  const bx = 24 * tile, by = 14 * tile
+  round(ctx, bx - 34, by - 28, 68, 56, 6, '#3b5954', '#c9a677')
+  round(ctx, bx - 22, by - 22, 44, 44, 3, '#ebd4ad', '#593c34')
+  oval(ctx, bx, by, 8, 8, '#c95e6b88')
+  for (const [ox, oy] of [[-17, -17], [17, -17], [-17, 17], [17, 17]]) oval(ctx, bx + ox, by + oy, 3, 3, '#261e29')
 }
 
 function toyFloorDetails(ctx: Brush, rng: () => number) {
