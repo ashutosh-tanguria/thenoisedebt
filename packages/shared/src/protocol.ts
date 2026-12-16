@@ -29,7 +29,7 @@ export interface LobbyState {
   code: string
   host: string | null
   locked: boolean
-  players: { id: string; name: string; avatar: number; connected: boolean; ready: boolean; continued: boolean }[]
+  players: { id: string; name: string; avatar: number; connected: boolean; ready: boolean; continued: boolean; score: number; wins: number }[]
   map: string
   mode: Mode
   series: Series

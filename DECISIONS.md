@@ -42,3 +42,10 @@
 - **D20 / Tactical upper-right Radar + Mic HUD cluster:** Mounted the enlarged 360×360 HiDPI `RadarScope` directly above the live microphone meter (`MIC LIVE`, `QUIET..LOUD`, `%`, `dBFS`, signal band, threshold marker, peak hold, and Collector sonar readiness). The Debtor scope renders only live self acoustic emission rings, objective direction pips, and server-authorized contacts—never hidden Collector positions.
 - **D21 / 4-bus procedural audio mixer:** Added independent Master, Music, SFX, and Ambient sliders in `Synth` with automatic ducking whenever the microphone is live so game audio avoids feeding back into calibration or gameplay detection.
 
+## 0.4.0 gameplay clarity & tutorial pass · 2026-12-16
+
+- **D22 / Real-engine 3-act Interactive Tutorial:** Implemented `TutorialController` directly on top of the authoritative `Round` simulation (no fake UI or scripted cutscene) so players practice real movement, noise charging, bill passing, Whisper, exit escape, Ghost decoy placement (via `forfeitDebtor`), Collector darkness/sonar, frozen echo tracking, and tagging—with non-blocking first-time onboarding and anytime Skip/Replay.
+- **D23 / Privacy-safe world waypoints & venue cues:** Off-screen directional waypoints and pulsing interaction rings render exclusively from static map geometry and server-authorized viewer projections (`view.goals`, `view.exit`, `view.actors`, `view.legalTargets`, and authorized tutorial contacts). Collectors never receive waypoints to hidden Debtors.
+- **D24 / Lobby standings & intermission late-joiner fairness:** Exposed existing server-tracked `score` and `wins` on `LobbyState['players']` for live Match Standings inside the post-round receipt and lobby roster, and updated server intermission continuation so connected late-joiners who mark `Ready` do not stall the next-round countdown.
+
+

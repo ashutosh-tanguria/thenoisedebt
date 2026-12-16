@@ -128,6 +128,7 @@ class Room {
       code: this.code, host: this.host?.id ?? null, locked: this.locked, ...this.options,
       players: [...this.players].map(seat => ({
         id: seat.id, ...seat.profile, connected: !!seat.peer, ready: seat.ready, continued: seat.continued,
+        score: seat.score, wins: seat.wins,
       })),
       phase: this.stage, number: this.number, total: this.total, receiptUntil: this.receiptUntil,
       canStart: this.canStart, notice: this.notice,
@@ -187,7 +188,7 @@ class Room {
       }
       return
     }
-    if (message.type === 'continue' && this.stage === 'intermission' && this.live?.actors.has(seat)) {
+    if (message.type === 'continue' && this.stage === 'intermission' && (this.live?.actors.has(seat) || seat.ready)) {
       if (!seat.continued) { seat.continued = true; this.broadcast() }
       return
     }
@@ -258,7 +259,7 @@ class Room {
   step(now: number, clockTick: number) {
     if (this.stage === 'intermission') {
       const seats = this.connected.filter(seat => this.live?.actors.has(seat) || seat.ready)
-      if (now >= this.receiptUntil! || (seats.length >= b.room.minPlayers && seats.every(seat => seat.continued))) {
+      if (now >= this.receiptUntil! || (seats.length >= b.room.minPlayers && seats.every(seat => seat.continued || (!this.live?.actors.has(seat) && seat.ready)))) {
         if (seats.length >= b.room.minPlayers) this.startRound(seats)
         else { this.reset('too_few'); this.touched = now; this.broadcast() }
       }

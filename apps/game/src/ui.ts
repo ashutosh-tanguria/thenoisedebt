@@ -1,4 +1,14 @@
+import { maps, getMission } from '../../../packages/content/src/catalog.ts'
 import type { Role } from '../../../packages/shared/src/round.ts'
+
+const venueGuideCards = maps.map(map => {
+  const m = getMission(map.id)
+  return `<article class="venue-guide-card">
+    <div class="venue-guide-head"><strong>${map.name}</strong><span>${m.title}</span></div>
+    <p>${m.story}</p>
+    <p class="venue-guide-mech"><b>${m.mechanicTitle}:</b> ${m.mechanicSummary}</p>
+  </article>`
+}).join('')
 
 export const page = `
 <div id="world" class="world" aria-hidden="true"></div>
@@ -11,19 +21,31 @@ export const page = `
     <span class="edition">AFTER-HOURS DIVISION</span>
   </header>
   <div class="title-body">
-    <p class="title-kicker"><i></i> A HIDE-AND-SEEK GAME</p>
+    <p class="title-kicker"><i></i> A VOICE-DRIVEN HIDE-AND-SEEK GAME</p>
     <h1>NOISE<br><em>DEBT<span>.</span></em></h1>
     <p class="tagline">Silence is expensive.</p>
-    <p class="pitch">Speak naturally to charge and scan. Pass the bill<br class="wide-break"> before the Collector finds you.</p>
-    <div class="title-actions"><button id="online" class="primary">PRIVATE ROOMS <b aria-hidden="true">↗</b></button><button id="play" class="secondary">PLAY SOLO</button><button id="practice" class="secondary">FIELD TRAINING</button></div>
-    <div class="title-mic-row"><button id="title-microphone" class="mic-pill-btn"><i class="mic-pill-dot" aria-hidden="true"></i><span id="title-mic-label">Set up microphone</span></button><span id="title-mic-hint" class="title-mic-hint">Speak naturally · no push-to-talk</span></div>
+    <p class="pitch">Use sound to power escape machines—or sweep the dark as the Collector.<br class="wide-break"> Every noise adds Debt that turns into a radar Bill if you don't pass it first.</p>
+    <div class="title-actions">
+      <button id="online" class="primary">PRIVATE ROOMS <b aria-hidden="true">↗</b></button>
+      <button id="play" class="secondary">PLAY SOLO</button>
+      <button id="tutorial-btn" class="secondary tutorial-cta">INTERACTIVE TUTORIAL</button>
+      <button id="practice" class="secondary">FIELD TRAINING</button>
+    </div>
+    <div class="title-mic-row">
+      <button id="title-microphone" class="mic-pill-btn"><i class="mic-pill-dot" aria-hidden="true"></i><span id="title-mic-label">Set up microphone</span></button>
+      <span id="title-mic-hint" class="title-mic-hint">Speak naturally · no push-to-talk · Button Mode always ready</span>
+    </div>
+    <aside id="onboarding-strip" class="onboarding-strip" aria-label="First-time tutorial invitation" hidden>
+      <div><strong>New to NOISE DEBT?</strong><span>Learn Debtors, Collectors, bills, sonar, and escape in a 2-minute playable tutorial.</span></div>
+      <div class="onboarding-actions"><button id="onboarding-start" class="primary">Start tutorial</button><button id="onboarding-skip" class="text-button">Skip</button></div>
+    </aside>
   </div>
-  <aside class="venue"><span>TONIGHT'S VENUE</span><strong>Midnight Library</strong><i></i></aside>
-  <footer class="menu-footer"><span>MIDNIGHT LIBRARY</span><div><button data-panel="help">How to play</button><button data-panel="settings">Settings</button><button data-panel="privacy">Privacy &amp; credits</button></div></footer>
+  <aside class="venue"><span>SIX PLAYABLE VENUES</span><strong>Midnight Library</strong><i></i></aside>
+  <footer class="menu-footer"><span>MIDNIGHT LIBRARY · 2–8 PLAYERS</span><div><button data-panel="help">How to play</button><button data-panel="settings">Settings</button><button data-panel="privacy">Privacy &amp; credits</button></div></footer>
 </section>
 <section id="hud" class="hud" aria-label="Game controls" hidden>
   <header class="match-head">
-    <div class="role"><span class="role-icon" aria-hidden="true"></span><div><span class="micro">YOU ARE THE</span><strong id="role">DEBTOR</strong><small id="mode">SOLO · CLASSIC ESCAPE</small></div></div>
+    <div class="role"><span class="role-icon" aria-hidden="true"></span><div><span class="micro">YOU ARE THE</span><strong id="role">DEBTOR</strong><small id="mode">SOLO · CLASSIC ESCAPE</small><span id="net-badge" class="net-badge" hidden></span></div></div>
     <div class="clock"><div id="phase" class="micro">HIDE START</div><strong id="time">0:10</strong><div id="objectives" class="objectives" aria-label="Objectives"></div></div>
     <div class="match-right">
       <button id="pause" class="icon-button" aria-label="Pause game"><span aria-hidden="true"></span></button>
@@ -43,8 +65,40 @@ export const page = `
       </div>
     </div>
   </header>
-  <div id="intro" class="intro" hidden><span class="micro">ROLE ASSIGNMENT</span><canvas id="intro-art" width="128" height="118" aria-hidden="true"></canvas><strong></strong><span></span></div>
-  <div id="role-task" class="role-task"><span class="micro">OBJECTIVE</span><strong></strong><span></span></div>
+  <div id="intro" class="intro" hidden>
+    <span class="micro" id="intro-eyebrow">ROLE ASSIGNMENT</span>
+    <canvas id="intro-art" width="128" height="118" aria-hidden="true"></canvas>
+    <strong id="intro-role"></strong>
+    <p id="intro-mission" class="intro-mission"></p>
+    <span id="intro-goal"></span>
+    <p id="intro-mechanic" class="intro-mechanic"></p>
+  </div>
+  <div id="role-task" class="role-task">
+    <div class="task-head-row">
+      <span class="micro" id="mission-name">OBJECTIVE</span>
+      <button id="open-briefing" class="task-briefing-btn" type="button" aria-label="Mission briefing">Mission <kbd>M</kbd></button>
+    </div>
+    <strong></strong>
+    <span></span>
+    <ul id="mission-checklist" class="mission-checklist" aria-label="Mission objectives"></ul>
+    <p id="mission-mechanic" class="mission-mechanic" hidden></p>
+  </div>
+  <aside id="tutorial-card" class="tutorial-card" aria-label="Interactive tutorial" hidden>
+    <div class="tutorial-head">
+      <span id="tutorial-act" class="micro">ACT 1 · DEBTOR BASICS</span>
+      <span id="tutorial-progress" class="tutorial-progress">STEP 1 OF 9</span>
+    </div>
+    <div class="tutorial-bar"><i id="tutorial-fill"></i></div>
+    <strong id="tutorial-title"></strong>
+    <p id="tutorial-instruction"></p>
+    <p id="tutorial-why" class="tutorial-why"></p>
+    <p id="tutorial-toast" class="tutorial-toast" hidden role="status"></p>
+    <div class="tutorial-actions">
+      <button id="tutorial-next" class="secondary" type="button">Skip step ›</button>
+      <button id="tutorial-help" class="text-button" type="button">How to play</button>
+      <button id="tutorial-exit" class="text-button" type="button">Skip tutorial</button>
+    </div>
+  </aside>
   <div id="game-notice" class="game-notice" hidden role="status"></div>
   <div id="room-connection" class="room-connection" role="status" hidden></div>
   <div class="control-left">
@@ -65,34 +119,127 @@ export const page = `
     <div class="touch-actions"><button id="whisper" aria-pressed="false">Whisper</button><button id="noise" aria-pressed="false">Noise</button><button id="action">Charge</button></div>
   </div>
 </section>
+<dialog id="briefing" class="panel briefing-panel" aria-labelledby="briefing-title">
+  <button class="close" data-close aria-label="Close mission briefing">×</button>
+  <p id="briefing-venue" class="micro eyebrow">MISSION BRIEFING</p>
+  <h2 id="briefing-title">Overdue After Closing</h2>
+  <p id="briefing-story"></p>
+  <div class="briefing-grid">
+    <section class="briefing-card" id="briefing-debtor-card">
+      <h3>Debtors' Mission</h3>
+      <p id="briefing-debtor-goal"></p>
+      <ol id="briefing-debtor-steps"></ol>
+    </section>
+    <section class="briefing-card" id="briefing-collector-card">
+      <h3>Collector's Mission</h3>
+      <p id="briefing-collector-goal"></p>
+      <ol id="briefing-collector-steps"></ol>
+    </section>
+  </div>
+  <section class="briefing-mechanic-box">
+    <h3 id="briefing-mechanic-title"></h3>
+    <p id="briefing-mechanic-body"></p>
+    <p id="briefing-tip" class="briefing-tip"></p>
+  </section>
+  <section class="briefing-win-box">
+    <div><strong>Debtors Win:</strong> <span id="briefing-win-debtor"></span></div>
+    <div><strong>Collector Wins:</strong> <span id="briefing-win-collector"></span></div>
+  </section>
+  <div class="setting-actions"><button class="primary" data-close>Back to match</button><button class="secondary" id="briefing-help" type="button">Full How to Play guide</button></div>
+</dialog>
+<dialog id="tutorial-done" class="panel tutorial-done" aria-labelledby="tutorial-done-title">
+  <button class="close" data-close aria-label="Close tutorial summary">×</button>
+  <p class="micro eyebrow">ORIENTATION COMPLETE</p>
+  <h2 id="tutorial-done-title">You're ready for the night shift.</h2>
+  <p>You practiced charging machines with noise, passing delayed bills, whispering, escaping, placing Ghost decoys, sweeping with Collector sonar, and tagging in the dark.</p>
+  <div class="tutorial-done-summary">
+    <div><strong>As Debtor</strong><span>Charge machines → Pass bills → Power the exit &amp; escape.</span></div>
+    <div><strong>As Collector</strong><span>Speak/Q for sonar → Track echoes &amp; red bills → Tag close.</span></div>
+    <div><strong>As Ghost</strong><span>Plant decoys behind cover to pull the Collector off trail.</span></div>
+  </div>
+  <div class="setting-actions">
+    <button id="tutorial-to-rooms" class="primary" type="button">Play Multiplayer (Private Rooms) ↗</button>
+    <button id="tutorial-to-solo" class="secondary" type="button">Play Solo Match</button>
+    <button id="tutorial-replay" class="secondary" type="button">Replay Tutorial</button>
+    <button id="tutorial-home" class="text-button" type="button">Return to title</button>
+  </div>
+</dialog>
 <dialog id="private-room" class="panel private-room" aria-labelledby="room-title">
   <button id="room-close" class="close" aria-label="Close private rooms">×</button>
-  <p class="micro eyebrow">QUIETUS &amp; CO.</p>
+  <p class="micro eyebrow">QUIETUS &amp; CO. · 2–8 PLAYERS</p>
   <h2 id="room-title">Private rooms</h2>
   <form id="room-entry">
-    <div class="room-fields">
-      <label>Player name<input id="room-name" maxlength="24" required autocomplete="off"></label>
-      <label><span id="room-avatar-label">Avatar</span><select id="room-avatar" aria-labelledby="room-avatar-label"></select></label>
-      <label>Room code<input id="room-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <p class="room-intro">Play live multiplayer with 2–8 friends using a 6-character code or invite link—no account needed. One player is assigned Collector each round and roles rotate fairly.</p>
+    <div class="room-profile-bar">
+      <canvas id="room-self-preview" width="64" height="68" aria-hidden="true"></canvas>
+      <div class="room-profile-inputs">
+        <label>Player name<input id="room-name" maxlength="24" required autocomplete="off" placeholder="Enter your name"></label>
+        <label><span id="room-avatar-label">Avatar</span><select id="room-avatar" aria-labelledby="room-avatar-label"></select></label>
+      </div>
     </div>
-    <div class="setting-actions"><button class="primary" id="room-create" type="button">Create room</button><button class="secondary" id="room-join" type="submit">Join room</button></div>
+    <div class="room-paths">
+      <section class="room-path-card">
+        <h3>Host a new room</h3>
+        <p>Create a private lobby, pick a map &amp; mode, and invite 1–7 friends with a link or code.</p>
+        <button class="primary" id="room-create" type="button">Create room</button>
+      </section>
+      <section class="room-path-card">
+        <h3>Join a friend's room</h3>
+        <p>Have a 6-character room code from the host? Enter it below to join their lobby.</p>
+        <div class="room-join-row">
+          <label>Room code<input id="room-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. K7M2XP"></label>
+          <button class="secondary" id="room-join" type="submit">Join room</button>
+        </div>
+      </section>
+    </div>
   </form>
   <p id="challenge-note" hidden></p>
   <section id="room-lobby" hidden aria-label="Room lobby">
-    <div class="room-ticket"><strong id="invite-code"></strong><div><button id="room-copy" class="secondary">Copy invite link</button> <button id="room-share" class="secondary" hidden>Share invite</button> <a id="room-link" target="_blank" rel="noopener noreferrer">Open invite</a></div></div>
+    <ol id="room-steps" class="room-steps" aria-label="Multiplayer lobby progress">
+      <li data-rstep="invite">1. Invite friends</li>
+      <li data-rstep="config">2. Pick map &amp; mode</li>
+      <li data-rstep="ready">3. Everyone Ready</li>
+      <li data-rstep="start">4. Start match</li>
+    </ol>
+    <div class="room-ticket">
+      <div>
+        <span class="micro">ROOM CODE</span>
+        <strong id="invite-code"></strong>
+      </div>
+      <div class="room-ticket-actions">
+        <button id="room-copy-code" class="secondary" type="button">Copy code</button>
+        <button id="room-copy" class="secondary" type="button">Copy invite link</button>
+        <button id="room-share" class="secondary" type="button" hidden>Share invite</button>
+        <a id="room-link" target="_blank" rel="noopener noreferrer">Open invite</a>
+      </div>
+    </div>
+    <div class="room-roster-head">
+      <span id="room-count-badge" class="room-count-badge">1 / 8 PLAYERS · 0 READY</span>
+      <span id="room-net-pill" class="room-net-pill">Connected</span>
+    </div>
     <ul id="room-roster" class="room-roster" aria-label="Players"></ul>
+    <p class="room-role-note">Roles assign automatically when the match starts (1 Collector + remaining Debtors) and rotate fairly across rounds.</p>
     <div id="room-rules" class="room-fields">
       <label><span id="room-map-label">Map</span><select id="room-map" aria-labelledby="room-map-label"></select></label>
       <label><span id="room-mode-label">Mode</span><select id="room-mode" aria-labelledby="room-mode-label"><option value="classic">Classic Escape</option><option value="hide">Pure Hide &amp; Seek</option></select></label>
       <label><span id="room-series-label">Match</span><select id="room-series" aria-labelledby="room-series-label"><option value="standard">3 rounds</option><option value="single">1 round</option><option value="rotation">Full role rotation</option></select></label>
     </div>
-    <div class="map-preview"><canvas id="room-preview" width="300" height="130" role="img"></canvas>
-      <div><p id="room-map-note"></p><small>2–8 players · Classic Escape and Pure Hide &amp; Seek</small></div></div>
-    <div class="room-toggles"><label><input type="checkbox" id="room-lock"> Lock room</label><label><input type="checkbox" id="room-transfer" checked> Allow bill passes</label> <label><input type="checkbox" id="streamer-mode"> Streamer view · hide aliases and invite</label> <button id="challenge-copy" class="text-button">Copy challenge link</button></div>
-    <div class="setting-actions"><button id="room-ready" class="secondary">Ready</button><button id="room-start" class="primary">Start match</button><button id="room-rematch" class="primary" hidden>Open rematch lobby</button><button id="room-leave" class="text-button">Leave room</button></div>
+    <div class="map-preview">
+      <canvas id="room-preview" width="300" height="130" role="img"></canvas>
+      <div>
+        <strong id="room-mission-title" class="preview-mission-title"></strong>
+        <p id="room-map-note"></p>
+        <small id="room-mission-mechanic" class="preview-mechanic"></small>
+      </div>
+    </div>
+    <div class="room-toggles"><label><input type="checkbox" id="room-lock"> Lock room</label><label><input type="checkbox" id="room-transfer" checked> Allow bill passes</label> <label><input type="checkbox" id="streamer-mode"> Streamer view · hide aliases and invite</label> <button id="challenge-copy" class="text-button" type="button">Copy challenge link</button></div>
+    <div class="setting-actions"><button id="room-ready" class="secondary" type="button">Ready</button><button id="room-start" class="primary" type="button">Start match</button><button id="room-rematch" class="primary" type="button" hidden>Open rematch lobby</button><button id="room-leave" class="text-button" type="button">Leave room</button></div>
   </section>
   <p id="room-status" role="status"></p>
-  <button id="room-settings" class="text-button" data-panel="settings">Input and accessibility settings</button>
+  <div class="room-footer-links">
+    <button id="room-settings" class="text-button" data-panel="settings" type="button">Input and accessibility settings</button>
+    <button id="room-help" class="text-button" data-panel="help" type="button">How to play</button>
+  </div>
 </dialog>
 <dialog id="selection" class="panel selection" aria-labelledby="selection-title">
   <button class="close" data-close aria-label="Close">×</button>
@@ -115,21 +262,76 @@ export const page = `
     <div class="cast-gallery"><p class="cast-gallery-title">Meet the Debtors</p><div id="cast-gallery"></div></div>
     <div class="cast-gallery collector-gallery"><p class="cast-gallery-title">Venue Collectors</p><div id="collector-gallery"></div></div>
     <label class="setting-range">Map <select id="solo-map"></select></label>
-    <div class="map-preview"><canvas id="solo-preview" width="300" height="130" role="img"></canvas>
-      <div><p id="solo-map-note"></p><small>Offline practice · Both modes</small></div></div>
+    <div class="map-preview">
+      <canvas id="solo-preview" width="300" height="130" role="img"></canvas>
+      <div>
+        <strong id="solo-mission-title" class="preview-mission-title"></strong>
+        <p id="solo-map-note"></p>
+        <small id="solo-mission-mechanic" class="preview-mechanic"></small>
+      </div>
+    </div>
   </section>
   <div class="selection-footer">
     <button id="start" class="primary">START ROUND <b aria-hidden="true">↗</b></button>
     <button id="selection-mic" type="button" class="text-button">Microphone setup</button>
   </div>
 </dialog>
-<dialog id="help" class="panel settings" aria-labelledby="help-title">
+<dialog id="help" class="panel settings help-panel" aria-labelledby="help-title">
   <button class="close" data-close aria-label="Close how to play">×</button>
-  <p class="micro eyebrow">QUIETUS &amp; CO.</p><h2 id="help-title">How to play</h2>
-  <section><h3>Debtors</h3><p>Move with WASD or the touch stick. In Microphone Mode, simply speak near a charging machine or unlocked exit to charge automatically — no Charge or Noise button required. In Button Mode, hold Charge + Noise. In Pure Hide &amp; Seek, survive the timer.</p><p>Noise opens a delayed bill. With three or more players and transfers enabled, pass it to a nearby Debtor before it exposes your approximate location.</p></section>
-  <section><h3>Collector</h3><p>Speak naturally in Microphone Mode to trigger sonar automatically — no Q key needed. In Button Mode, use Q or Noise. Contacts show where a Debtor was. Get close enough for line of sight and Tag with Space or the touch control.</p></section>
-  <section><h3>Ghosts</h3><p>After a tag, use Decoy to leave a short false contact. Your original Debtor appearance carries over.</p></section>
-  <section><h3>Noise input</h3><p>Microphone Mode measures relative loudness on this device only. No speech recognition, no recording, no audio upload. Select Button Mode in Settings at any time for keyboard or touch play.</p></section>
+  <p class="micro eyebrow">QUIETUS &amp; CO. · FIELD MANUAL</p><h2 id="help-title">How to play</h2>
+  <section class="help-hero">
+    <h3>What is NOISE DEBT?</h3>
+    <p><strong>NOISE DEBT</strong> is a 2–8 player top-down hide-and-seek game where <strong>sound is both your power source and your biggest risk</strong>. One player is the <strong>Collector</strong> hunting in near-darkness with sonar; everyone else is a <strong>Debtor</strong> trying to power machines and escape before closing.</p>
+    <div class="help-loop">
+      <div><b>1. Make Noise</b><span>Speak (or hold Q) to charge machines or fire sonar.</span></div>
+      <div><b>2. Accrue Debt</b><span>Noise opens a 12s Pending Noise Debt timer on Debtors.</span></div>
+      <div><b>3. Pass or Get Billed</b><span>Pass your bill to a nearby Debtor (E), or a red BILL ring exposes your area!</span></div>
+    </div>
+  </section>
+  <section>
+    <h3>Roles &amp; How to Win</h3>
+    <div class="help-roles">
+      <div class="help-role-card debtor">
+        <strong>Debtors</strong>
+        <p><strong>Classic Escape:</strong> Follow golden waypoints to each machine, make noise to charge all of them (2 machines in 2–4p rooms, 3 in 5–8p rooms), then power the unlocked Exit and step through to win.</p>
+        <p><strong>Pure Hide &amp; Seek:</strong> No machines—stay hidden and survive until the match clock reaches 0:00.</p>
+        <p><strong>Controls:</strong> Move with <code>WASD</code>/Arrows. In <strong>Microphone Mode</strong>, just speak near a machine or exit to charge automatically. In <strong>Button Mode</strong>, hold <code>Q + SPACE</code>. Hold <code>SHIFT</code> to Whisper quietly. Press <code>E</code> near a teammate to pass your pending bill.</p>
+      </div>
+      <div class="help-role-card collector">
+        <strong>Collector</strong>
+        <p><strong>Goal:</strong> Tag every Debtor before anyone escapes—or hold them off until time expires.</p>
+        <p><strong>Darkness &amp; Sonar:</strong> You only see a small circle around yourself. Speak naturally (or press <code>Q</code>) to fire a <strong>Sonar Sweep</strong> that reveals walls and freezes a teal <strong>ECHO</strong> where a Debtor was standing.</p>
+        <p><strong>Tagging:</strong> Follow echoes, yellow sound blips, and global red <strong>BILL</strong> rings. Get close with line of sight and press <code>SPACE</code> to tag.</p>
+      </div>
+      <div class="help-role-card ghost">
+        <strong>Ghosts</strong>
+        <p>After being tagged, you become a Ghost with <strong>2 Decoy charges</strong>. Move behind cover and press <code>SPACE</code> (Decoy) to drop a false sound blip on the Collector’s radar and help surviving teammates escape.</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <h3>Radar &amp; Signal Legend</h3>
+    <div class="signal-legend">
+      <span><i class="sig-dot echo"></i><b>ECHO</b> Frozen spot where sonar hit a Debtor</span>
+      <span><i class="sig-dot ambient"></i><b>SOUND</b> Nearby loud noise or Squeaker Pad blip</span>
+      <span><i class="sig-dot bill"></i><b>BILL</b> Global ring when Noise Debt timer expires</span>
+      <span><i class="sig-dot exit"></i><b>EXIT</b> Exit door being powered open</span>
+      <span><i class="sig-dot decoy"></i><b>DECOY</b> False noise placed by a Ghost</span>
+      <span><i class="sig-dot sweep"></i><b>SWEEP</b> Direction of Collector’s sonar origin</span>
+    </div>
+  </section>
+  <section>
+    <h3>Microphone Mode &amp; Strict Privacy</h3>
+    <p>In <strong>Microphone Mode</strong>, speak naturally—no push-to-talk, no <code>Q</code> key, and no Charge button needed. Only a locally calculated loudness number is measured on your device; <strong>zero speech recognition, zero voice classification, zero recording, and zero raw audio ever leaves your browser</strong>. Switch to <strong>Button Mode</strong> anytime in Settings.</p>
+  </section>
+  <section>
+    <h3>Six Venues &amp; Map Mechanics</h3>
+    <div class="venue-guide-grid">${venueGuideCards}</div>
+  </section>
+  <div class="setting-actions help-footer-actions">
+    <button id="help-start-tutorial" class="primary" type="button">Play Interactive Tutorial ↗</button>
+    <button class="secondary" data-close type="button">Close guide</button>
+  </div>
 </dialog>
 <dialog id="settings" class="panel settings" aria-labelledby="settings-title">
   <button class="close" data-close aria-label="Close settings">×</button>
@@ -170,6 +372,10 @@ export const page = `
     <label><input type="checkbox" id="reduced"> Reduced motion</label><label><input type="checkbox" id="contrast"> High contrast HUD</label><label><input type="checkbox" id="captions" checked> Event captions</label><label><input type="checkbox" id="large-radar"> Large radar</label></div>
   </section>
   <section><h3>Keyboard controls</h3><div id="bindings" class="settings-checks"></div><button id="reset-controls" class="text-button">Restore default keys</button></section>
+  <div class="settings-bottom-links">
+    <button id="settings-help" class="text-button" type="button">How to play</button>
+    <button id="settings-tutorial" class="text-button" type="button">Replay interactive tutorial</button>
+  </div>
   <button id="leave" class="leave text-button" hidden>End round and return to title</button>
 </dialog>
 <dialog id="privacy" class="panel" aria-labelledby="privacy-title">
@@ -198,7 +404,13 @@ export const page = `
 </dialog>
 <dialog id="receipt" class="panel receipt" aria-labelledby="result-title">
   <p id="receipt-stage" class="micro eyebrow">QUIETUS &amp; CO. / MIDNIGHT LIBRARY</p>
+  <div id="result-badge" class="result-badge" hidden></div>
   <h2 id="result-title"></h2><p id="result-copy"></p>
+  <section id="receipt-standings" class="receipt-standings" hidden aria-label="Match standings">
+    <h3>Match Standings</h3>
+    <ul id="receipt-standings-list"></ul>
+    <p id="receipt-next-note" class="receipt-next-note"></p>
+  </section>
   <hr><dl id="ledger"></dl><hr>
   <p class="receipt-note">Totals displayed in Noise Debt units, rounded to two decimals.</p>
   <div class="receipt-actions"><button id="rematch" class="primary">PLAY AGAIN <b aria-hidden="true">↗</b></button><button id="save-receipt" class="secondary">Save receipt</button><button id="share-receipt" class="secondary" hidden>Share receipt</button><button id="show-replay" class="secondary" hidden>Watch replay</button><button id="home" class="text-button">Return to title</button></div>
@@ -206,7 +418,7 @@ export const page = `
 <dialog id="pass-select" class="panel pass-select" aria-labelledby="pass-title">
   <button class="close" data-close aria-label="Cancel pass">×</button>
   <p class="micro eyebrow">NOISE DEBT TRANSFER</p><h2 id="pass-title">Pass the bill</h2>
-  <p>Select a nearby Debtor. The bill travels with its deadline.</p><div id="pass-targets"></div>
+  <p>Select a nearby Debtor. Your entire pending Noise Debt and its countdown timer transfer immediately.</p><div id="pass-targets"></div>
 </dialog>
 `
 
@@ -215,7 +427,7 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string) {
 }
 
 export const roleCopy: Record<Role, [string, string]> = {
-  debtor: ['Make noise. Make it out.', 'Keep cover between you and the Collector.'],
-  collector: ['Sweep the dark.', 'Use sonar, then get close and tag manually.'],
-  ghost: ['Leave a false trail.', 'Drop a decoy to draw the Collector away.'],
+  debtor: ['Make noise. Make it out.', 'Charge machines with sound, pass bills before they ping, and reach the exit.'],
+  collector: ['Sweep the dark.', 'Use sonar to freeze Debtor echoes, track red bills, and tag close with Space.'],
+  ghost: ['Leave a false trail.', 'Move behind cover and drop a Decoy (Space) to mislead the Collector.'],
 }

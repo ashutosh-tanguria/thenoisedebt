@@ -217,3 +217,24 @@ Actual screenshots in [docs/evidence/p11/after/](docs/evidence/p11/after/) were 
 
 Automated microphone checks use synthetic Web Audio streams; **physical microphone hardware verification** (built-in, USB, wired/Bluetooth headsets), **owner visual/balance sign-off**, and **physical mobile device / trusted HTTPS LAN testing** remain explicit manual gates documented in [docs/MICROPHONE.md](docs/MICROPHONE.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
+
+
+# 0.4.0 Complete Gameplay Clarity, Interactive Tutorial & Multiplayer Polish · 2026-12-16
+
+| Check | Command | Measured Result |
+|---|---|---|
+| Lint & Typecheck | `npm run lint && npm run typecheck` | Pass (0 errors, 0 warnings) |
+| Production build | `npm run build` | Pass — client `index.js` `90.93 kB` gzip, CSS `11.68 kB` gzip; server compiled cleanly |
+| Unit tests | `npm test` | **39/39 pass** (includes 6-map mission completeness & 3-act `TutorialController` simulation tests) |
+| Map validation | `npm run validate:maps` | **6/6 venues pass** |
+| WebSocket room integration | `npm run test:rooms` | **12/12 pass** (8-seat privacy boundaries, 100 ms & 250 ms RTT, disconnects, atomic debt passes, all 6 maps) |
+| 8-player load benchmark | `npm run test:load` | **28,327 ticks** across 12 rounds on all 6 venues — tick p50 `0.038 ms`, p95 `0.132 ms`, p99 `0.321 ms`, RSS `121 MiB` |
+| Playwright Chromium E2E | `NOISE_DEBT_EVIDENCE_DIR=tests/visual/final npm run test:e2e` | **30/30 active scenarios pass** (1 env-gated benchmark skipped) — zero page errors, zero console errors; 2-client simultaneous cadence p50 `16.7 ms` (60.0 FPS), render cost p50 `0.4 ms`, heap `10 MiB`, synthetic mic attack latency `66 ms` |
+
+## Key 0.4.0 E2E & Visual Evidence Verified
+
+- First-time title onboarding strip, visual How to Play manual (3-step core loop, color-coded roles, radar signal legend, all 6 venues), and full 3-act playable Interactive Tutorial (`Debtor -> Ghost -> Collector -> Orientation Complete`) verified end-to-end.
+- All 6 maps verified for distinct mission briefings (`M` key & button), Role Reveal mission cards, live auto-updating machine/exit objective checklists, and directional world waypoints.
+- 3-client independent browser multiplayer test verified private room creation, manual 6-character room code join, direct invite link join, synced map/mission previews, live player/ready counts, role assignment, online HUD ping/player badge, and mid-match Debtor disconnect resilience.
+- Screenshots inspected across desktop (`1280×720`) and mobile (`390×844`, `320×568`, `844×390`) in `tests/visual/final/`; visual polish fixes applied for title onboarding clearance, How to Play inline bold typography, online HUD badge spacing, Collector reveal tip, and compact lobby spacing.
+- **Not automated (Hardware-only):** Physical microphone hardware (built-in/USB/Bluetooth), physical mobile devices (iOS/Android), and multi-friend LAN/HTTPS playtest remain for the owner's consolidated testing session.

@@ -1,11 +1,12 @@
 import { getMap } from '../../../../packages/content/src/catalog.ts'
 import { library } from '../../../../packages/content/src/library.ts'
 import { balance as b, hz, ticks } from '../../../../packages/shared/src/config.ts'
-import { clamp } from '../../../../packages/shared/src/core.ts'
+import { clamp, distance } from '../../../../packages/shared/src/core.ts'
 import type { Point } from '../../../../packages/shared/src/core.ts'
 import type { Contact } from '../../../../packages/shared/src/radar.ts'
 import type { View } from '../../../../packages/shared/src/round.ts'
 import { makeGrid } from '../../../../packages/shared/src/map.ts'
+import type { TutorialTarget } from '../tutorial.ts'
 import { character, exitDoor, machine } from './characters.ts'
 import type { Pose } from './castArt.ts'
 import { line, oval, paintLibrary, round, textAt, tile } from './libraryArt.ts'
@@ -255,7 +256,7 @@ export class World {
     if (terrainVisible) this.ctx.clearRect(0, 0, w, h)
   }
 
-  render(view: View | null, time: number, dt: number, visualTick = view?.tick ?? 0, liveLevel = 0) {
+  render(view: View | null, time: number, dt: number, visualTick = view?.tick ?? 0, liveLevel = 0, waypoint: TutorialTarget | null = null) {
     const start = this.profile ? performance.now() : 0
     this.prepare(view, dt)
     const ctx = this.ctx
@@ -268,10 +269,13 @@ export class World {
     ctx.scale(this.scale, this.scale)
     const t = this.reduced ? 1 : time / 1000
     if (view) {
-      const shown = this.play(ctx, view, t, visualTick)
+      const shown = this.play(ctx, view, t, visualTick, waypoint)
       this.scope.draw(shown, visualTick, time, this.reduced, this.grid.width, liveLevel)
     } else this.title(ctx, t)
     ctx.restore()
+    if (view && view.phase !== 'receipt') {
+      this.drawWaypointArrow(ctx, view, waypoint, t)
+    }
     if (this.profile && view) {
       this.paintMs[this.paintSamples++ % this.paintMs.length] = performance.now() - start
       if (this.paintSamples % 60 === 0) {
@@ -394,23 +398,40 @@ export class World {
     return sx >= -margin && sy >= -margin && sx <= this.width + margin && sy <= this.height + margin
   }
 
-  private play(ctx: Brush, view: View, t: number, visualTick: number) {
+  private play(ctx: Brush, view: View, t: number, visualTick: number, waypoint: TutorialTarget | null) {
     const { own, goals, exit, tick } = view
     const sweep = view.sweep && visualTick - view.sweep.start < ticks(b.radar.expandSec + b.radar.geometryHoldSec) ? view.sweep : null
     if (own.role === 'collector') {
       this.hunterFog(ctx, view, visualTick)
+    } else {
+      this.drawVenueCues(ctx, view, t)
     }
+    const pulseRing = this.reduced ? 0.5 : (Math.sin(t * 4.2) + 1) / 2
     for (const goal of goals) {
       if (!this.onScreen(goal.x * tile, goal.y * tile, 72)) continue
       if (own.role === 'collector') {
         ctx.globalAlpha = goal.active ? .7 : .34
         circle(ctx, goal.x * tile, goal.y * tile, 9, '#f5bc77', 1, [3, 5])
         ctx.globalAlpha = 1
-      } else machine(ctx, goal.x * tile, goal.y * tile, goal.style, goal.progress, goal.active, t, goal.name.toUpperCase(), this.reduced || this.low)
+      } else {
+        if (goal.progress < 1 && own.role === 'debtor' && distance(own, goal) <= b.objectives.interactionRadiusTiles) {
+          circle(ctx, goal.x * tile, goal.y * tile, 28 + pulseRing * 7, goal.active ? '#8efce8cc' : '#ffd48acc', 2, [6, 4])
+        }
+        machine(ctx, goal.x * tile, goal.y * tile, goal.style, goal.progress, goal.active, t, goal.name.toUpperCase(), this.reduced || this.low)
+      }
     }
     if (exit && this.onScreen(exit.point.x * tile, exit.point.y * tile, 65)) {
-      if (own.role !== 'collector') exitDoor(ctx, exit.point.x * tile, exit.point.y * tile, exit.progress, this.map.exitName ?? true)
+      if (own.role !== 'collector') {
+        if (exit.available) {
+          circle(ctx, exit.point.x * tile, exit.point.y * tile, 30 + pulseRing * 8, exit.progress >= 1 ? '#7ff7b4e0' : '#ffd88ab8', 2.2, [7, 5])
+        }
+        exitDoor(ctx, exit.point.x * tile, exit.point.y * tile, exit.progress, this.map.exitName ?? true)
+      }
       else circle(ctx, exit.point.x * tile, exit.point.y * tile, 9, exit.available ? '#67e1af90' : '#e5b08258', 1.1, [2, 4])
+    }
+    if (waypoint && this.onScreen(waypoint.x * tile, waypoint.y * tile, 70)) {
+      const wx = waypoint.x * tile, wy = waypoint.y * tile
+      circle(ctx, wx, wy, 26 + pulseRing * 12, waypoint.color, 2.2, [5, 4])
     }
     const event = view.venue.scheduled
     if (own.role === 'debtor' && event && !event.warning && this.map.rule?.kind === 'hostel') {
@@ -465,6 +486,18 @@ export class World {
           ctx.restore()
         }
         if (own.warned) textAt(ctx, `${Math.max(0, (own.due - tick) / hz).toFixed(1)}s`, x, y + 24, '#ffd3d4', '800 12px monospace')
+      } else if (own.role === 'collector' && actor.role === 'debtor' && distance(own, actor) <= b.movement.tagRadiusTiles) {
+        ctx.save()
+        ctx.translate(x, y + 2)
+        ctx.scale(1, .42)
+        circle(ctx, 0, 0, 24, '#e2aaf5f0', 2.6, [5, 3])
+        ctx.restore()
+      } else if (own.role === 'debtor' && actor.role === 'debtor' && view.legalTargets.some(t => t.id === actor.id)) {
+        ctx.save()
+        ctx.translate(x, y + 2)
+        ctx.scale(1, .42)
+        circle(ctx, 0, 0, 23, '#ff8da3e0', 2.2, [4, 4])
+        ctx.restore()
       }
       const event = self && view.events.findLast(event => tick - event.tick < hz * .6 &&
         (event.kind === 'tag' || event.kind === 'pass' || event.kind === 'warn' || event.kind === 'decoy'))
@@ -557,5 +590,109 @@ export class World {
     drawSignal(ctx, kind, x, y, kind === 'ambient' ? 4 : 7)
     textAt(ctx, label, x, y - 18, color, '800 9px monospace')
     ctx.globalAlpha = 1
+  }
+
+  private drawVenueCues(ctx: Brush, view: View, t: number) {
+    const pulse = this.reduced ? 0.5 : (Math.sin(t * 3) + 1) / 2
+    if (!this.map.rule) {
+      // Midnight Library Quiet Zone cue
+      const q = this.map.quiet
+      const qx = (q.x + q.w / 2) * tile, qy = (q.y + 0.65) * tile
+      if (this.onScreen(qx, qy, 140)) {
+        round(ctx, qx - 86, qy - 9, 172, 16, 3, '#21182bc8', '#e6a87488')
+        textAt(ctx, 'QUIET ZONE · 2× CHARGE & DEBT', qx, qy + 2, '#ffdcb0', '700 8.5px monospace')
+      }
+      return
+    }
+    const rule = this.map.rule
+    if (rule.kind === 'wedding' && !view.venue.djUntil) {
+      const dx = rule.console.x * tile, dy = rule.console.y * tile
+      if (this.onScreen(dx, dy, 80)) {
+        circle(ctx, dx, dy, 22 + pulse * 6, '#90f2e4a8', 1.8, [4, 4])
+        round(ctx, dx - 54, dy - 33, 108, 15, 3, '#182534d9', '#7ef2e288')
+        textAt(ctx, 'DJ CONSOLE · 15 ND', dx, dy - 22.5, '#b6fcf4', '700 8.5px monospace')
+      }
+    } else if (rule.kind === 'orbital') {
+      for (const lock of rule.airlocks) {
+        const entry = view.venue.exterior ? lock.outside : lock.inside
+        const lx = entry.x * tile, ly = entry.y * tile
+        if (this.onScreen(lx, ly, 75)) {
+          circle(ctx, lx, ly, 18 + pulse * 5, '#86f0e8a0', 1.6, [4, 4])
+          round(ctx, lx - 32, ly - 28, 64, 14, 3, '#132230d8', '#7be3dc88')
+          textAt(ctx, 'AIRLOCK', lx, ly - 18, '#aef8f2', '700 8.5px monospace')
+        }
+      }
+    } else if (rule.kind === 'toy') {
+      for (const pad of rule.pads) {
+        const px = pad.x * tile, py = pad.y * tile
+        if (this.onScreen(px, py, 50)) {
+          circle(ctx, px, py, 14, '#ffb58080', 1.4, [3, 4])
+          textAt(ctx, 'SQUEAK', px, py + 20, '#ffcb9aa0', '700 7.5px monospace')
+        }
+      }
+    }
+  }
+
+  private drawWaypointArrow(ctx: Brush, view: View, tutorialTarget: TutorialTarget | null, t: number) {
+    let target: TutorialTarget | null = tutorialTarget
+    if (!target && view.own.role === 'debtor' && view.mode === 'classic') {
+      if (view.exit?.available) {
+        const name = (this.map.exitName ?? 'SERVICE EXIT').toUpperCase()
+        target = {
+          x: view.exit.point.x,
+          y: view.exit.point.y,
+          label: view.exit.progress >= 1 ? `${name} OPEN` : `POWER ${name}`,
+          color: '#8cf5b8',
+        }
+      } else {
+        const next = view.goals.filter(g => g.progress < 1)
+          .sort((a, d) => distance(view.own, a) - distance(view.own, d))[0]
+        if (next) {
+          target = { x: next.x, y: next.y, label: next.name.toUpperCase(), color: '#ffd187' }
+        }
+      }
+    }
+    if (!target) return
+    const sx = target.x * tile * this.scale + this.x
+    const sy = target.y * tile * this.scale + this.y
+    const padX = this.width < 600 ? 58 : 88
+    const padTop = this.width < 600 ? 132 : 112
+    const padBottom = this.width < 600 ? 158 : 116
+    if (sx >= padX && sx <= this.width - padX && sy >= padTop && sy <= this.height - padBottom) return
+    const cx = this.width / 2, cy = this.height * (this.width < 660 ? .47 : .52)
+    const ang = Math.atan2(sy - cy, sx - cx)
+    const cos = Math.cos(ang), sin = Math.sin(ang)
+    const halfW = Math.max(40, this.width / 2 - padX)
+    const halfH = Math.max(40, Math.min(cy - padTop, this.height - padBottom - cy))
+    const tx = Math.abs(cos) > 1e-4 ? halfW / Math.abs(cos) : Infinity
+    const ty = Math.abs(sin) > 1e-4 ? halfH / Math.abs(sin) : Infinity
+    const edge = Math.min(tx, ty)
+    const bounce = this.reduced ? 0 : Math.sin(t * 5) * 3
+    const ax = clamp(cx + cos * (edge - bounce), padX, this.width - padX)
+    const ay = clamp(cy + sin * (edge - bounce), padTop, this.height - padBottom)
+    const tilesAway = Math.max(1, Math.round(distance(view.own, target)))
+    const caption = `${target.label} · ${tilesAway}m`
+    const boxW = Math.min(185, caption.length * 6.3 + 22)
+
+    ctx.save()
+    ctx.translate(ax, ay)
+    // Directional chevron
+    ctx.save()
+    ctx.rotate(ang)
+    ctx.beginPath()
+    ctx.moveTo(15, 0)
+    ctx.lineTo(4, -7)
+    ctx.lineTo(7, 0)
+    ctx.lineTo(4, 7)
+    ctx.closePath()
+    ctx.fillStyle = target.color
+    ctx.fill()
+    ctx.restore()
+    // Label pill offset slightly inward from arrow
+    const lx = clamp(-cos * (boxW / 2 + 12), -boxW / 2 - 14, boxW / 2 + 14)
+    const ly = clamp(-sin * 20, -18, 18)
+    round(ctx, lx - boxW / 2, ly - 10, boxW, 20, 4, '#1b1626eb', target.color)
+    textAt(ctx, caption, lx, ly + 3.5, target.color, '700 9.5px monospace')
+    ctx.restore()
   }
 }

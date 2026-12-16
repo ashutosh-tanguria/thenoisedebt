@@ -1,6 +1,8 @@
 import type { LevelMap } from '../../shared/src/map.ts'
 import { library } from './library.ts'
 import { hostel, metro, orbital, toy, wedding } from './venues.ts'
+export { getMission, missions } from './missions.ts'
+export type { MapMission } from './missions.ts'
 
 export const maps = [library, hostel, metro, wedding, orbital, toy] as const
 const byId: ReadonlyMap<string, LevelMap> = new Map(maps.map(map => [map.id, map]))

@@ -3,7 +3,7 @@ import '@fontsource/barlow-condensed/latin-900.css'
 import '@fontsource-variable/space-grotesk/wght.css'
 import './style.css'
 import { collectors, debtors } from '../../../packages/content/src/cast.ts'
-import { getMap } from '../../../packages/content/src/catalog.ts'
+import { getMap, getMission } from '../../../packages/content/src/catalog.ts'
 import { balance as b, hz } from '../../../packages/shared/src/config.ts'
 import { advanceClock, distance, clamp } from '../../../packages/shared/src/core.ts'
 import { lineOfSight } from '../../../packages/shared/src/map.ts'
@@ -28,6 +28,8 @@ import { RoomUI } from './room-ui.ts'
 import { setupMapPicker } from './map-picker.ts'
 import { ReplayHistory } from './replay-data.ts'
 import { ReplayPlayer, saveFile } from './replay-player.ts'
+import { TutorialController } from './tutorial.ts'
+import type { TutorialAct, TutorialTarget } from './tutorial.ts'
 
 const shell = byId('game')
 shell.innerHTML = page
@@ -44,6 +46,11 @@ const settings = byId<HTMLDialogElement>('settings')
 const selection = byId<HTMLDialogElement>('selection')
 const results = byId<HTMLDialogElement>('receipt')
 const targetDialog = byId<HTMLDialogElement>('pass-select')
+const briefingDialog = byId<HTMLDialogElement>('briefing')
+const tutorialDoneDialog = byId<HTMLDialogElement>('tutorial-done')
+const helpDialog = byId<HTMLDialogElement>('help')
+const tutorial = new TutorialController()
+let currentWaypoint: TutorialTarget | null = null
 const hud = byId('hud')
 const title = byId('title')
 const online = new RoomConnection(updateRoom)
@@ -281,10 +288,10 @@ function renderBindings() {
     label.append(button)
     mount.append(label)
   }
-  const keys = hud.querySelectorAll('kbd')
+  const keys = hud.querySelectorAll('.key-guide kbd, #pass kbd')
   const p = preferences.keys
   for (const [i, value] of [[p.up, p.left, p.down, p.right].map(keyLabel).join(' '), keyLabel(p.noise), keyLabel(p.action), keyLabel(p.whisper), keyLabel(p.pass)].entries()) {
-    keys[i].textContent = value
+    if (keys[i]) keys[i].textContent = value
   }
 }
 
@@ -448,6 +455,90 @@ byId('replay-bookmark').onclick = () => {
   settings.close()
 }
 
+function updateOnboarding() {
+  byId('onboarding-strip').hidden = TutorialController.isFinished()
+}
+
+function populateBriefing(mapId: string, mode: Mode, role: View['own']['role']) {
+  const map = getMap(mapId)
+  const mission = getMission(mapId)
+  text(byId('briefing-venue'), `${map.name.toUpperCase()} · ${mode === 'classic' ? 'CLASSIC ESCAPE' : 'PURE HIDE & SEEK'}`)
+  text(byId('briefing-title'), mission.title)
+  text(byId('briefing-story'), mission.story)
+  text(byId('briefing-debtor-goal'), mode === 'classic' ? mission.debtorObjective : mission.debtorHideObjective)
+  text(byId('briefing-collector-goal'), mission.collectorObjective)
+  const debtorList = byId('briefing-debtor-steps')
+  debtorList.replaceChildren(...(mode === 'classic' ? mission.debtorSteps : [
+    'Use Hide Start to put walls and furniture between yourself and the Collector.',
+    'Hold Shift (Whisper) if you make noise, or pass pending bills to teammates before they ping.',
+    'Outlast the match clock—if at least one Debtor survives to 0:00, Debtors win.',
+  ]).map(step => { const li = document.createElement('li'); li.textContent = step; return li }))
+  const collectorList = byId('briefing-collector-steps')
+  collectorList.replaceChildren(...mission.collectorSteps.map(step => { const li = document.createElement('li'); li.textContent = step; return li }))
+  byId('briefing-debtor-card').classList.toggle('active-role', role !== 'collector')
+  byId('briefing-collector-card').classList.toggle('active-role', role === 'collector')
+  text(byId('briefing-mechanic-title'), `Venue Mechanic · ${mission.mechanicTitle}`)
+  text(byId('briefing-mechanic-body'), mission.mechanicSummary)
+  text(byId('briefing-tip'), `Tactical tip: ${mission.tacticalTip}`)
+  text(byId('briefing-win-debtor'), mission.winDebtor)
+  text(byId('briefing-win-collector'), mission.winCollector)
+}
+
+function startTutorialAct(act: TutorialAct) {
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+  options = {
+    mode: act === 'collector' ? 'hide' : 'classic',
+    collector: act === 'collector' ? 0 : 1,
+    drill: true,
+    map: 'midnight_library',
+    localAvatar: Number(practiceAvatar.value) || 0,
+  }
+  clearInput()
+  world.resetCamera()
+  round = new Round(getMap('midnight_library'), { ...options, seed })
+  if (act === 'ghost') round.forfeitDebtor('p0')
+  bots = [1, 2].map(slot => new PracticeBot(round!.grid, slot, seed, true, round!.map))
+  view = project(round, 'p0')
+  tutorial.setActOrigin(view.own)
+  lastEvent = 0
+  latestNotice = null
+  nextFootstep = 0
+  nextAtmosphere = 0
+  remainder = 0
+  byId('pause').setAttribute('aria-label', 'Pause game')
+  title.hidden = true
+  hud.hidden = false
+  shell.classList.remove('menu')
+  byId('leave').hidden = false
+  updateHUD(view)
+}
+
+function startTutorial() {
+  synth.unlock()
+  selection.close()
+  helpDialog.close()
+  settings.close()
+  results.close()
+  briefingDialog.close()
+  tutorialDoneDialog.close()
+  replayPlayer.dialog.close()
+  replayHistory.clear()
+  sessionScore = 0
+  tutorial.start({ x: 0, y: 0 })
+  startTutorialAct('debtor')
+}
+
+function finishTutorial() {
+  tutorial.stop()
+  TutorialController.markFinished()
+  updateOnboarding()
+  currentWaypoint = null
+  byId('tutorial-card').hidden = true
+  clearInput()
+  synth.play('win')
+  if (!tutorialDoneDialog.open) tutorialDoneDialog.showModal()
+}
+
 function setSelection(drill: boolean) {
   wantsDrill = drill
   byId('solo-venue').hidden = drill
@@ -461,6 +552,9 @@ function setSelection(drill: boolean) {
 }
 function enter(rematch = false) {
   synth.unlock()
+  tutorial.stop()
+  currentWaypoint = null
+  byId('tutorial-card').hidden = true
   if (!rematch) {
     options = {
       mode: selection.querySelector<HTMLInputElement>('input[name=mode]:checked')?.value === 'hide' ? 'hide' : 'classic',
@@ -474,6 +568,8 @@ function enter(rematch = false) {
     options = { ...options, collector: [1, 0, 2][([1, 0, 2].indexOf(options.collector) + 1) % 3] }
   }
   selection.close()
+  briefingDialog.close()
+  tutorialDoneDialog.close()
   replayPlayer.dialog.close()
   replayHistory.clear()
   results.close()
@@ -505,6 +601,11 @@ function leave() {
   showTitle()
 }
 function showTitle(retainMicrophone = false) {
+  tutorial.stop()
+  currentWaypoint = null
+  byId('tutorial-card').hidden = true
+  briefingDialog.close()
+  tutorialDoneDialog.close()
   replayPlayer.dialog.close()
   replayHistory.clear()
   replayRound = 0
@@ -521,6 +622,8 @@ function showTitle(retainMicrophone = false) {
   shell.classList.add('menu')
   byId('leave').hidden = true
   byId('room-connection').hidden = true
+  byId('net-badge').hidden = true
+  updateOnboarding()
 }
 function exitRoom() {
   online.leave()
@@ -543,6 +646,7 @@ function updateRoom(packet?: ServerPacket) {
     clearInput()
     if (inOnlineRound) {
       show(byId('room-connection'), 'Connection lost. Recovering your seat…')
+      show(byId('net-badge'), 'RECONNECTING…')
       if (view) view = { ...view, actors: [], contacts: [], legalTargets: [], npc: null, sweep: null }
       byId('pass').hidden = true
     }
@@ -557,12 +661,16 @@ function updateRoom(packet?: ServerPacket) {
         replayRound = packet.round
         byId('show-replay').onclick = null
       }
+      tutorial.stop()
+      currentWaypoint = null
+      byId('tutorial-card').hidden = true
       inOnlineRound = true
       world.resetCamera()
       clearInput()
       lastEvent = nextFootstep = nextAtmosphere = 0
       latestNotice = null
       results.close()
+      briefingDialog.close()
       targetDialog.close()
       settings.close()
       roomUI.close()
@@ -586,13 +694,42 @@ function updateRoom(packet?: ServerPacket) {
 }
 function updateReceiptControl() {
   const lobby = online.lobby
-  if (!lobby) return
+  if (!lobby) {
+    byId('receipt-standings').hidden = true
+    return
+  }
   const next = byId<HTMLButtonElement>('rematch')
   const done = lobby.phase === 'finished'
   const continued = lobby.players.find(player => player.id === online.id)?.continued
   next.disabled = done ? lobby.host !== online.id : !!continued
   next.textContent = done ? lobby.host === online.id ? 'OPEN REMATCH LOBBY' : 'WAITING FOR HOST' :
     continued ? 'READY FOR NEXT ROUND' : 'READY FOR NEXT ROUND ↗'
+
+  // Update multiplayer match standings table inside receipt dialog
+  const standings = byId('receipt-standings')
+  standings.hidden = !inOnlineRound
+  if (inOnlineRound) {
+    const list = byId('receipt-standings-list')
+    const sorted = [...lobby.players].sort((a, d) => d.score - a.score || d.wins - a.wins)
+    list.replaceChildren(...sorted.map((player, idx) => {
+      const li = document.createElement('li')
+      const alias = roomUI.streamer ? `Player ${idx + 1}` : player.name
+      const tags = `${player.id === online.id ? ' (you)' : ''}${player.id === lobby.host ? ' · Host' : ''}`
+      const readyTag = done ? '' : !player.connected ? ' · Away' : player.continued ? ' · Ready ✓' : ' · Viewing'
+      const left = document.createElement('span')
+      left.textContent = `${idx + 1}. ${alias}${tags}`
+      const right = document.createElement('strong')
+      right.textContent = `${player.score} pts · ${player.wins}W${readyTag}`
+      li.append(left, right)
+      return li
+    }))
+    const connected = lobby.players.filter(p => p.connected)
+    const readyForNext = connected.filter(p => p.continued).length
+    const leftSec = lobby.receiptUntil ? Math.max(0, Math.ceil((lobby.receiptUntil - online.serverTime) / 1000)) : 0
+    text(byId('receipt-next-note'), done
+      ? (lobby.host === online.id ? 'Match complete! Open the rematch lobby when ready.' : 'Match complete! Waiting for host to open a rematch lobby.')
+      : `Round ${lobby.number} of ${lobby.total} complete · Next round in ${leftSec}s (${readyForNext}/${connected.length} ready)`)
+  }
 }
 function phaseName(v: View) {
   return v.phase === 'receipt' ? 'ROUND OVER' : v.phase === 'reveal' ? 'GET READY' : v.phase === 'hide' ? 'HIDE START' :
@@ -653,6 +790,8 @@ function objectiveCopy(v: View): [string, string] {
   return station ? [`Charge the ${station.name.toLowerCase()}.`, `${heading(station)} · ${Math.floor(station.progress * 100)}% charged`] : roleCopy.debtor
 }
 
+let lastChecklistKey = ''
+
 function updateHUD(v: View) {
   replayHistory.sample(v)
   if (v.phase !== 'receipt' && !document.hidden && v.tick >= nextAtmosphere) {
@@ -660,10 +799,19 @@ function updateHUD(v: View) {
     nextAtmosphere = v.tick + hz * 13
   }
   const { own, tick } = v
+  const map = getMap(v.mapId)
+  const mission = getMission(v.mapId)
   if (touchCharge && v.venue.lockUntil > tick) { touchCharge = false; reflectTouch() }
   if (hud.dataset.role !== own.role) hud.dataset.role = own.role
   text(byId('role'), own.role.toUpperCase())
-  text(byId('mode'), `${inOnlineRound ? 'ROOM' : options.drill ? 'TRAINING' : 'SOLO'} · ${v.mode === 'classic' ? 'CLASSIC ESCAPE' : 'PURE HIDE & SEEK'}`)
+  text(byId('mode'), `${inOnlineRound ? 'ROOM' : tutorial.active ? 'TUTORIAL' : options.drill ? 'TRAINING' : 'SOLO'} · ${v.mode === 'classic' ? 'CLASSIC ESCAPE' : 'PURE HIDE & SEEK'}`)
+  if (inOnlineRound && online.lobby) {
+    const onlinePlayers = online.lobby.players.filter(p => p.connected).length
+    const pingPart = online.rtt > 0 ? ` · ${Math.round(online.rtt)} ms` : ''
+    show(byId('net-badge'), `ONLINE · ${onlinePlayers}P${pingPart}`)
+  } else {
+    show(byId('net-badge'), null)
+  }
   text(byId('phase'), phaseName(v))
   const clockTick = tick + (inOnlineRound && v.phase !== 'receipt' ? online.elapsedSnapshotTicks : 0)
   text(byId('time'), timeText((v.phase === 'hunt' ? v.endsAt : v.huntAt) - clockTick))
@@ -700,16 +848,25 @@ function updateHUD(v: View) {
   byId('desktop-whisper').hidden = own.role !== 'debtor'
   byId('pass').hidden = !v.legalTargets.length
   const goal = relevantGoal(v)
+  const tagTarget = own.role === 'collector' && v.phase === 'hunt'
+    ? v.actors.find(a => a.role === 'debtor' && distance(own, a) <= b.movement.tagRadiusTiles)
+    : null
   byId<HTMLButtonElement>('action').disabled = v.phase !== 'hunt' || v.venue.lockUntil > tick || (!interaction &&
     (own.role === 'ghost' ? own.decoys === 0 || tick < own.nextDecoy : own.role === 'collector' ? tick < own.nextTag : !goal))
   if (touchCharge && !goal && !interaction) { touchCharge = false; reflectTouch() }
   const zone = own.quiet && own.role === 'debtor'
+  const hideHint = v.phase === 'hide'
+    ? (own.role === 'collector'
+      ? 'Hide Start · Debtors are spreading out. Prepare sonar!'
+      : 'Hide Start · Move into position. Collector unlocks when timer hits 0.')
+    : null
   show(byId('interaction'), v.venue.lockUntil > tick ? `Airlock cycling · ${Math.ceil((v.venue.lockUntil - tick) / hz)}s` :
-    interaction === 'airlock' ? 'Airlock · press Cycle' : interaction === 'console' ?
+    interaction === 'airlock' ? `Airlock · press ${keyLabel(preferences.keys.action)} to cycle (12s silent catwalk)` : interaction === 'console' ?
       `DJ console · ${chargeInput} · ${(v.venue.consoleHold / hz).toFixed(1)} / 3s` :
-      goal ? `${goal} · ${own.charging && own.loud ? 'Charging' : micMode ? 'Speak to charge' : 'Charge + noise'}` :
+      goal ? `${goal} · ${v.exit?.available && v.exit.progress >= 1 && goal === (map.exitName ?? 'Service exit') ? 'Open · step inside to escape!' : own.charging && own.loud ? 'Charging' : micMode ? 'Speak to charge' : 'Charge + noise'}` :
+      tagTarget ? `${tagTarget.name} in tag range · Press ${keyLabel(preferences.keys.action)} to Tag!` :
       own.slowed ? v.mapId === 'midnight_library' ? 'Librarian shush · briefly slowed' : 'Procession · briefly slowed' :
-        zone ? 'QUIET ZONE · DOUBLE DEBT' : null)
+        zone ? 'QUIET ZONE · DOUBLE DEBT & 2× CHARGE' : hideHint)
   if (own.charging && own.loud > 0 && own.role === 'debtor') {
     const activeGoal = v.goals.find(g => g.active)
     synth.chargeHum(activeGoal ? activeGoal.progress : (v.exit?.progress ?? 0), performance.now())
@@ -744,15 +901,92 @@ function updateHUD(v: View) {
   byId('debt-fill').style.width = `${fill * 100}%`
   updateInputHUD()
 
+  // Live Interactive Tutorial card vs Live Mission Objective Tracker
   const task = byId('role-task')
-  const [taskHead, taskBody] = !inOnlineRound && options.drill ? training(v) : objectiveCopy(v)
-  text(task.querySelector('strong')!, taskHead)
-  text(task.lastElementChild as HTMLElement, taskBody)
+  const tutorialCard = byId('tutorial-card')
+  if (tutorial.active) {
+    task.hidden = true
+    tutorialCard.hidden = false
+    const p = preferences.keys
+    const step = tutorial.describe(v, micMode, {
+      move: [p.up, p.left, p.down, p.right].map(keyLabel).join('/'),
+      noise: keyLabel(p.noise),
+      action: keyLabel(p.action),
+      whisper: keyLabel(p.whisper),
+      pass: keyLabel(p.pass),
+    }, performance.now())
+    if (step) {
+      currentWaypoint = step.target
+      text(byId('tutorial-act'), step.actLabel)
+      text(byId('tutorial-progress'), `STEP ${step.index + 1} OF ${step.total}`)
+      byId('tutorial-fill').style.width = `${((step.index + 1) / step.total) * 100}%`
+      text(byId('tutorial-title'), step.title)
+      text(byId('tutorial-instruction'), step.instruction)
+      text(byId('tutorial-why'), step.why)
+      show(byId('tutorial-toast'), step.celebration)
+      text(byId('tutorial-next'), step.canAdvanceAct ? 'Skip step ›' : 'Finish tutorial ›')
+    }
+  } else {
+    tutorialCard.hidden = true
+    task.hidden = false
+    currentWaypoint = null
+    text(byId('mission-name'), `${mission.title.toUpperCase()}`)
+    const [taskHead, taskBody] = !inOnlineRound && options.drill ? training(v) : objectiveCopy(v)
+    text(task.querySelector('strong')!, taskHead)
+    text(task.querySelector<HTMLElement>(':scope > span')!, taskBody)
+
+    // Build live auto-updating mission checklist
+    const checklist = byId('mission-checklist')
+    const items: { done: boolean; active: boolean; text: string }[] = []
+    if (own.role === 'debtor' && v.mode === 'classic') {
+      for (const g of v.goals) {
+        const pct = Math.min(100, Math.floor(g.progress * 100))
+        items.push({ done: g.progress >= 1, active: g.active, text: `${g.name} · ${g.progress >= 1 ? 'Ready ✓' : `${pct}%`}` })
+      }
+      const exitLabel = map.exitName ?? 'Service Exit'
+      items.push({
+        done: Boolean(v.exit?.progress === 1),
+        active: Boolean(v.exit?.available && v.exit.progress < 1),
+        text: v.exit?.progress === 1
+          ? `${exitLabel} · OPEN — Step inside!`
+          : v.exit?.available
+            ? `Power ${exitLabel} · ${Math.floor(v.exit.progress * 100)}%`
+            : `Unlock ${exitLabel} (charge all machines)`,
+      })
+    } else if (own.role === 'debtor' && v.mode === 'hide') {
+      items.push({ done: false, active: true, text: 'Stay out of Collector sight until 0:00' })
+    } else if (own.role === 'collector') {
+      items.push({ done: v.remaining === 0, active: v.remaining > 0, text: `Tag all Debtors (${v.remaining} remaining)` })
+      items.push({ done: false, active: Boolean(signal), text: signalHint ? `Latest signal: ${signalHint}` : (micMode ? 'Speak to fire Sonar sweep' : `Press ${keyLabel(preferences.keys.noise)} to sweep Sonar`) })
+    } else {
+      items.push({ done: own.decoys === 0, active: own.decoys > 0, text: `Plant Ghost Decoys (${own.decoys}/${b.ghost.decoyCharges} left)` })
+    }
+    const checklistKey = JSON.stringify(items)
+    if (checklistKey !== lastChecklistKey) {
+      lastChecklistKey = checklistKey
+      checklist.replaceChildren(...items.map(item => {
+        const li = document.createElement('li')
+        li.className = item.done ? 'done' : item.active ? 'active' : ''
+        li.textContent = item.text
+        return li
+      }))
+    }
+    show(byId('mission-mechanic'), `${mission.mechanicTitle}`)
+  }
+
   const intro = byId('intro')
   intro.hidden = v.phase !== 'reveal'
   if (!intro.hidden) {
-    text(intro.querySelector('strong')!, own.role.toUpperCase())
-    text(intro.lastElementChild as HTMLElement, taskHead)
+    text(byId('intro-eyebrow'), `${map.name.toUpperCase()} · ${v.mode === 'classic' ? 'CLASSIC ESCAPE' : 'PURE HIDE & SEEK'}`)
+    text(byId('intro-role'), own.role.toUpperCase())
+    text(byId('intro-mission'), `MISSION: ${mission.title}`)
+    const goalLine = own.role === 'collector'
+      ? mission.collectorObjective
+      : v.mode === 'classic' ? mission.debtorObjective : mission.debtorHideObjective
+    text(byId('intro-goal'), goalLine)
+    text(byId('intro-mechanic'), own.role === 'collector'
+      ? `${mission.mechanicTitle}: ${mission.collectorSteps[0]}`
+      : `${mission.mechanicTitle}: ${mission.tacticalTip}`)
     const art = `${v.mapId}-${own.role}-${own.palette}`
     if (introArt !== art) { introArt = art; portrait('intro-art', own.role, own.palette, v.mapId) }
   }
@@ -825,7 +1059,7 @@ function primaryAction(touch = false) {
 function readIntent(): Intent {
   const p = preferences.keys
   const pDown = (key: Bind, fallback = '') => held.has(p[key]) || held.has(fallback)
-  const available = !targetDialog.open && !settings.open && !results.open && !document.hidden
+  const available = !targetDialog.open && !settings.open && !results.open && !briefingDialog.open && !helpDialog.open && !tutorialDoneDialog.open && !document.hidden
   const micMode = mic.mode === 'microphone'
   const loud = !available || view?.own.role === 'ghost' ? 0 : micMode ? mic.inputLevel :
     (touchNoise || pDown('noise')) ? Math.round(b.audio.buttonLevel * 255) : 0
@@ -845,10 +1079,17 @@ function readIntent(): Intent {
 function summary(record: Receipt | null = round ? receipt(round, 'p0') : null, matchScore?: number, wins?: number) {
   if (!record) return
   targetDialog.close()
+  briefingDialog.close()
   clearInput()
   sessionScore = matchScore ?? sessionScore + record.score
   world.roundPose = record.individual === 'Escaped' ? 'escape' : ['Collection complete', 'Survived'].includes(record.individual) ? 'win' : 'lose'
   synth.play(world.roundPose === 'lose' ? 'lose' : 'win')
+  const badge = byId('result-badge')
+  const won = world.roundPose !== 'lose'
+  badge.hidden = false
+  badge.dataset.outcome = won ? 'win' : 'lose'
+  badge.textContent = `${won ? 'VICTORY' : 'DEFEAT'} · ${record.individual.toUpperCase()}`
+  byId('receipt-standings').hidden = !inOnlineRound
   const headline = record.winner === 'collector' ? 'Collector wins.' : 'Debtors win.'
   byId('result-title').textContent = headline
   byId('result-copy').textContent = `${record.outcome}. Your outcome · ${record.individual}.`
@@ -909,10 +1150,12 @@ function saveReceipt(headline: string, outcome: string, values: [string, string]
   })
 }
 
+let lastReceiptRefresh = 0
 function frame(now: number) {
   const elapsed = now - lastFrame
   lastFrame = now
-  if (round && view && round.phase !== 'receipt' && !settings.open && !document.hidden) {
+  const pausedByModal = settings.open || briefingDialog.open || helpDialog.open || tutorialDoneDialog.open
+  if (round && view && round.phase !== 'receipt' && !pausedByModal && !document.hidden) {
     const clock = advanceClock(remainder, elapsed)
     remainder = clock.remainder
     for (let i = 0; i < clock.steps; i++) {
@@ -928,14 +1171,33 @@ function frame(now: number) {
     }
     if (clock.steps) {
       view = project(round, 'p0')
-      updateHUD(view)
-      if (view.phase === 'receipt') summary()
+      if (tutorial.active) {
+        const transition = tutorial.evaluate(view, now)
+        if (transition === 'done') {
+          finishTutorial()
+        } else if (transition) {
+          synth.play('ready')
+          startTutorialAct(transition)
+        } else if (view.phase === 'receipt') {
+          // If tutorial round timed out or ended unexpectedly before final step, restart current act cleanly
+          startTutorialAct(tutorial.currentAct)
+        } else {
+          updateHUD(view)
+        }
+      } else {
+        updateHUD(view)
+        if (view.phase === 'receipt') summary()
+      }
     }
   } else remainder = 0
   const intent = inOnlineRound ? readIntent() : null
   if (intent && online.status === 'connected') {
     online.control(intent, now, pending)
     pending = undefined
+  }
+  if (inOnlineRound && results.open && now - lastReceiptRefresh >= 500) {
+    lastReceiptRefresh = now
+    updateReceiptControl()
   }
   if (!view && !document.hidden) synth.menuAmbience(now)
   if (!view && !preferences.reduced && now - lastCastPaint >= 80) {
@@ -951,7 +1213,7 @@ function frame(now: number) {
     } : source
     const liveLevel = mic.mode === 'microphone' ? mic.meterLevel : (display?.own.loud ?? 0)
     world.render(display, now, now - lastPaint,
-      intent ? online.displayTick(now) : display?.tick, liveLevel)
+      intent ? online.displayTick(now) : display?.tick, liveLevel, currentWaypoint)
     lastPaint = now
   }
   requestAnimationFrame(frame)
@@ -960,6 +1222,31 @@ function frame(now: number) {
 byId('play').onclick = () => setSelection(false)
 byId('online').onclick = () => { openDialog(roomUI.dialog); roomUI.update() }
 byId('practice').onclick = () => setSelection(true)
+byId('tutorial-btn').onclick = () => startTutorial()
+byId('onboarding-start').onclick = () => startTutorial()
+byId('onboarding-skip').onclick = () => { TutorialController.markFinished(); updateOnboarding() }
+byId('open-briefing').onclick = () => {
+  if (!view) return
+  populateBriefing(view.mapId, view.mode, view.own.role)
+  openDialog(briefingDialog)
+}
+byId('briefing-help').onclick = () => { briefingDialog.close(); openDialog(helpDialog) }
+byId('help-start-tutorial').onclick = () => startTutorial()
+byId('settings-help').onclick = () => { settings.close(); openDialog(helpDialog) }
+byId('settings-tutorial').onclick = () => startTutorial()
+byId('tutorial-next').onclick = () => {
+  if (!tutorial.active || !view) return
+  const transition = tutorial.advance(performance.now(), view.own, true)
+  if (transition === 'done') finishTutorial()
+  else if (transition) { synth.play('ready'); startTutorialAct(transition) }
+  else updateHUD(view)
+}
+byId('tutorial-help').onclick = () => openDialog(helpDialog)
+byId('tutorial-exit').onclick = () => { TutorialController.markFinished(); showTitle(true) }
+byId('tutorial-to-rooms').onclick = () => { tutorialDoneDialog.close(); showTitle(true); openDialog(roomUI.dialog); roomUI.update() }
+byId('tutorial-to-solo').onclick = () => { tutorialDoneDialog.close(); showTitle(true); setSelection(false) }
+byId('tutorial-replay').onclick = () => startTutorial()
+byId('tutorial-home').onclick = () => { tutorialDoneDialog.close(); showTitle(true) }
 byId('start').onclick = () => enter()
 byId('rematch').onclick = () => {
   if (inOnlineRound) online.send({ type: online.lobby?.phase === 'finished' ? 'rematch' : 'continue' })
@@ -1047,8 +1334,14 @@ window.addEventListener('keydown', event => {
     }
     return
   }
-  if ((!round && !inOnlineRound) || settings.open || targetDialog.open || results.open || event.ctrlKey || event.metaKey || event.altKey) return
+  if ((!round && !inOnlineRound) || settings.open || targetDialog.open || results.open || briefingDialog.open || helpDialog.open || tutorialDoneDialog.open || event.ctrlKey || event.metaKey || event.altKey) return
   if (event.code === 'Escape') { event.preventDefault(); if (!event.repeat) openDialog(settings); return }
+  if (event.code === 'KeyM' && !event.repeat && view && !tutorial.active) {
+    event.preventDefault()
+    populateBriefing(view.mapId, view.mode, view.own.role)
+    openDialog(briefingDialog)
+    return
+  }
   if (event.code === 'Tab' || ![...Object.values(preferences.keys), 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ShiftRight'].includes(event.code)) return
   if (event.target instanceof HTMLButtonElement && event.code === 'Space' && event.target.matches(':focus-visible')) return
   event.preventDefault()
@@ -1093,6 +1386,7 @@ portrait('debtor-card', 'debtor', 0)
 portrait('collector-card', 'collector', 3)
 applyPreferences()
 updateMicrophone()
+updateOnboarding()
 const incoming = new URLSearchParams(location.search)
 const inviteCode = incoming.get('room')?.toUpperCase()
 if (!roomUI.selectChallenge(incoming) && !online.restore(inviteCode ?? null) && inviteCode && roomCodePattern.test(inviteCode)) roomUI.open(inviteCode)

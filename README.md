@@ -1,43 +1,55 @@
-# NOISE DEBT
+# NOISE DEBT (v0.4.0)
 
-**Silence is expensive.** A top-down illustrated horror-comedy hide-and-seek game for two to eight people. Speak naturally to charge an escape route or sweep the dark with acoustic sonar, and pass your Noise Debt bill before it lands.
+**Silence is expensive.** A top-down illustrated horror-comedy hide-and-seek game for **2–8 players**. Speak naturally to charge escape machines or sweep the dark with acoustic sonar—and pass your pending Noise Debt bill before it triggers a radar ping that exposes you to the Collector.
 
-## Play locally
+## Quick start (Play locally)
 
-Use Node 22.12+ on the 22.x line, or Node 24+.
+Requires Node **22.12+** (or Node 24+).
 
 ```sh
 npm ci
-npm run dev:rooms
+npm run build
+npm run start:rooms
 ```
 
-Open [http://127.0.0.1:5174/](http://127.0.0.1:5174/).
+Open **[http://127.0.0.1:5174/](http://127.0.0.1:5174/)** in your browser.
 
-- **Private Rooms** lets 2–8 players create or join a room with a 6-character code or invite link—no account required. Open the invite link in a separate browser profile to test two seats locally.
-- **Play Solo** and **Field Training** use visibly marked practice bots and run fully offline without a room server (`npm run dev` starts the frontend alone).
-- **Production startup:** run `npm run build` followed by `npm run start:rooms`, then open [http://127.0.0.1:5174/](http://127.0.0.1:5174/).
+For hot-reload development, run `npm run dev:rooms` instead of `build` + `start:rooms`.
 
-## Input modes & microphone privacy
+## How the game works
 
-- **Microphone Mode (Primary):** Click **Set up microphone** on the title screen, grant browser permission once, calibrate room tone and comfortable speaking volume, and click **Use microphone**. During gameplay, simply speak naturally—**no push-to-talk, no `Q` key, and no `Space` Charge key**. Speaking automatically drives Debtor machine/exit/DJ-console charging (when in range), Noise Debt, and Collector acoustic sonar. A live intensity meter sits directly below the radar (`MIC LIVE`, `QUIET ━━●━━ LOUD`, `%`, `dBFS`, signal band, threshold marker, and peak hold).
-- **Button Mode (Accessibility Alternative):** Select **Use button input** in Settings at any time. Uses `W A S D` / Arrows (move), `Q` (noise), `Space` (Charge / Tag / Decoy / Cycle), `Shift` (Whisper), `E` (Pass bill), and full mobile touch controls.
-- **Privacy:** Relative numeric loudness (`0..255`) is computed locally via AudioWorklet / Web Audio. Zero speech recognition, zero voice classification, zero recording, zero raw audio upload, and zero voice chat.
+1. **Interactive Tutorial (Start here!):** New players see an **Interactive Tutorial** prompt on the title screen (also accessible anytime via **INTERACTIVE TUTORIAL**, **How to play**, or **Settings**). It teaches all core mechanics through hands-on play across 3 short acts:
+   - **Act 1 — Debtor Basics:** Move, charge machines using noise, pass a pending bill to a teammate before the 12-second countdown expires, use Whisper, and unlock/escape through the exit.
+   - **Act 2 — Ghost Decoys:** Place false sound blips on the Collector’s radar after being tagged.
+   - **Act 3 — Collector Hunt:** Hunt in near-darkness, fire Sonar sweeps, read frozen Echoes, and tag close with `Space`.
+2. **Classic Escape vs. Pure Hide & Seek:**
+   - **Classic Escape:** Debtors follow golden waypoints & the live Objective Tracker to charge all venue machines (2 machines in 2–4p rooms, 3 in 5–8p rooms), power the Exit, and step through to win. The Collector wins by tagging every Debtor or holding them off until closing.
+   - **Pure Hide & Seek:** No machines—Debtors outlast the timer while managing noise, Whisper, and delayed bills.
+3. **Mission Briefings (`M` key):** Every match begins with a role & mission reveal card, and you can press **`M`** (or click **Mission**) anytime to inspect the current map’s objectives, venue mechanic, tactical tip, and win/loss conditions.
 
-## Launch venues & cast
+## Private Multiplayer (2–8 players, no account required)
 
-Play as **8 distinct Debtors** across **6 illustrated launch venues**, each with its own **themed Collector** and signature rule:
+1. Click **PRIVATE ROOMS** on the title screen.
+2. Enter your **Player name**, choose your **Debtor Avatar**, and click **Create room** (or enter a friend’s 6-character code and click **Join room**).
+3. Share the **6-character room code** (`Copy code`) or direct **invite link** (`Copy invite link`). To test locally with two players, open the invite link in a second browser window or private profile.
+4. The Host chooses the **Map**, **Mode**, and **Match length** (1 round, 3 rounds, or full role rotation). Everyone clicks **Ready**, then the Host clicks **Start match**.
+5. Roles assign automatically (1 Collector + remaining Debtors) and rotate fairly each round, with live **Match Standings** shown after every round.
 
-| Map | Signature rule | Collector |
-|---|---|---|
-| Midnight Library | Quiet zones double debt and charge. A roaming Librarian can shush loud Debtors. | The Librarian |
-| Hostel Block C, 3 AM | Group charging and scheduled Lights Out. | Night Warden |
-| Night Metro | Train Windows temporarily halve acoustic and bill radii. | Metro Inspector |
-| The Wedding That Never Ended | One-use 15 ND DJ console dampens radar; ceremonial procession slows nearby actors. | Wedding DJ |
-| Orbital Station Quiet | Timed airlocks open exterior routes with limited oxygen and silenced acoustics. | WARDEN-9 |
-| The Toy Room | Squeaker pads emit frozen synthetic contacts; Nap Time adds a loudness premium. | Rattlebot |
+## Six Launch Venues & Missions
 
-All six venues support **Classic Escape** and **Pure Hide & Seek**, plus optional local game-only replays, PNG receipts, vertical WebM clips, and private challenge links.
+| Map | Mission | Signature Mechanic & Hazard | Collector |
+|---|---|---|---|
+| **Midnight Library** | *Overdue After Closing* | **Quiet Zone** (Card Archives) doubles both machine charge speed AND Noise Debt; patrolling **Librarian** shushes loud Debtors. | The Librarian |
+| **Hostel Block C, 3 AM** | *Curfew Breaker* | **Co-op Boost** (+50% charge speed when 2+ Debtors charge together); **Lights Out** dims corridors every 60s. | Night Warden |
+| **Night Metro** | *Last Train Home* | **Train Window** halves sonar and bill rings for 6s every 35s; **Maintenance Bypass** routes below Platform 02. | Metro Inspector |
+| **The Wedding That Never Ended** | *Crash the Reception* | Optional **DJ Console** (hold 3s, 15 ND) dampens radar by 50% for 12s; **Wedding Procession** slows anyone in its path. | Wedding DJ |
+| **Orbital Station Quiet** | *Silent Orbit* | **Airlocks** (4s cycle) open the **Vacuum Catwalk** (zero sound, zero sonar, 12s oxygen auto-return). | WARDEN-9 |
+| **The Toy Room** | *After Bedtime* | **Squeaker Pads** broadcast frozen sound blips if stepped on; **Nap Time** adds +6 ND/s penalty for loud noise. | Rattlebot |
 
-[Microphone guide](docs/MICROPHONE.md) · [Player guide](docs/PLAYER_GUIDE.md) · [Private rooms](docs/PRIVATE_ROOMS.md) · [Privacy](docs/PRIVACY.md) · [Self-hosting](docs/DEPLOYMENT.md) · [Test report](TEST_REPORT.md) · [Release audit](docs/RELEASE_AUDIT.md) · [Status](STATUS.md)
+## Microphone Mode & Strict Privacy
 
-The original research report is historical context. Binding rules live in `specs/`, production balance in `config/balance.v1.json`, and engineering decisions in [DECISIONS.md](DECISIONS.md).
+- **Microphone Mode (Hands-Free):** Click **Set up microphone** on the title screen, grant permission, complete the quick room-tone & voice calibration, and click **Use microphone**. During play, simply speak naturally—**no `Q` key and no `Space` Charge key needed**. Debtors charge machines, exits, and the Wedding DJ Console automatically by voice; Collectors trigger Sonar automatically by voice.
+- **Button Mode (Accessibility Alternative):** Always available in Settings (`Use button input`). Uses `W A S D` / Arrows (move), `Q` (Noise / Sonar), `Space` (Charge / Tag / Decoy / Cycle Airlock), `Shift` (Whisper), `E` (Pass bill), `M` (Mission Briefing), and full mobile touch controls.
+- **Strict Privacy Guarantee:** Only locally computed relative loudness (`0..255`) is measured via AudioWorklet / Web Audio. **Zero speech recognition, zero emotion/sound classification, zero voice ID, zero raw audio recording, zero audio upload, and zero voice chat.**
+
+[Microphone guide](docs/MICROPHONE.md) · [Player guide](docs/PLAYER_GUIDE.md) · [Private rooms](docs/PRIVATE_ROOMS.md) · [Privacy](docs/PRIVACY.md) · [Self-hosting](docs/DEPLOYMENT.md) · [Test report](TEST_REPORT.md) · [Status](STATUS.md)
