@@ -263,15 +263,19 @@ function prop(ctx: Brush, p: Prop, rng: () => number) {
     line(ctx, '#8f6c66', 1, x + i + 3, y + j + 4, x + i + 11, y + j + 4)
   }
   if (p.kind === 'study') {
-    oval(ctx, x + w * .68, y + h * .38, 9, 7, '#55786b')
-    oval(ctx, x + w * .68, y + h * .32, 8, 4, '#9eb466')
+    // Reading desk chairs tucked around mahogany study tables
+    for (const cx of [x + w * .28, x + w * .74]) {
+      round(ctx, cx - 8, y + h + 1, 16, 10, 3, '#543544', '#261a29')
+      round(ctx, cx - 6, y + h + 3, 12, 6, 2, '#7d4d58')
+    }
+    oval(ctx, x + w * .68, y + h * .38, 9, 7, '#4f7a6d')
+    oval(ctx, x + w * .68, y + h * .32, 8.5, 4.5, '#a8c76b')
     const lx = x + w * .68, ly = y + h * .31
-    const pool = ctx.createRadialGradient(lx, ly, 0, lx, ly, 29)
-    pool.addColorStop(0, '#ffdd969a'); pool.addColorStop(1, '#ffdd9600')
-    ctx.fillStyle = pool; ctx.fillRect(lx - 29, ly - 29, 58, 58)
-    oval(ctx, lx, ly - 2, 8, 4, '#547e70')
-    line(ctx, '#fff0bf', 1.4, lx - 5, ly, lx + 6, ly)
-
+    const pool = ctx.createRadialGradient(lx, ly, 0, lx, ly, 38)
+    pool.addColorStop(0, '#ffe39eb8'); pool.addColorStop(.45, '#b6e6a138'); pool.addColorStop(1, '#ffdd9600')
+    ctx.fillStyle = pool; ctx.fillRect(lx - 38, ly - 38, 76, 76)
+    oval(ctx, lx, ly - 2, 8, 4, '#548a78')
+    line(ctx, '#fff3c4', 1.6, lx - 5, ly, lx + 6, ly)
   }
 }
 
@@ -292,11 +296,13 @@ export function paintLibrary(compact: boolean) {
   for (const [x, y, width] of [[2.4, 2, 5.6], [15, 1, 2.8], [20, 1, 3.9], [29.2, 3, 4], [34.1, 3, 3.6]]) {
     windowBay(ctx, x * tile, y * tile, width * tile)
   }
+  // Ornate brass-and-amber border plaque for the Midnight Library Quiet Zone
   const quiet = library.quiet
-  ctx.setLineDash([4, 5])
-  ctx.lineWidth = 1.2
-  ctx.strokeStyle = '#ffc86f99'
-  ctx.strokeRect(quiet.x * tile + 3, quiet.y * tile + 4, quiet.w * tile - 8, quiet.h * tile - 8)
+  round(ctx, quiet.x * tile + 2, quiet.y * tile + 3, quiet.w * tile - 6, quiet.h * tile - 6, 8, '#ffc86f0d')
+  ctx.setLineDash([6, 5])
+  ctx.lineWidth = 1.6
+  ctx.strokeStyle = '#ffd27fb8'
+  ctx.strokeRect(quiet.x * tile + 4, quiet.y * tile + 5, quiet.w * tile - 10, quiet.h * tile - 10)
   ctx.setLineDash([])
   for (const [label, x, y] of [['NORTH STACKS', 20.5, 6.25], ['ATRIUM', 20, 18.3], ['BOOK RETURNS', 19.8, 27],
       ['QUIET  ·  DOUBLE DEBT', 34, 16.85], ['READING ROOM', 6.6, 16.5], ['SERVICE HALL', 33.8, 21.8]] as const) {

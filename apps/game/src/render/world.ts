@@ -447,9 +447,24 @@ export class World {
       const y = (self ? this.followed!.y : actor.y) * tile
       if (!self && !this.onScreen(x, y, 65)) continue
       if (self) {
-        const color = own.role === 'collector' ? '#a0eee7c0' : own.warned ? '#ff7b8fe0' : '#ffda99a6'
-        circle(ctx, x, y - 1, 17, color, 1.35, own.warned ? [3, 4] : [])
-        if (own.warned) textAt(ctx, `${Math.max(0, (own.due - tick) / hz).toFixed(1)}s`, x, y + 30, '#ffd3d4', '800 12px monospace')
+        // Grounded perspective floor ring beneath the character's feet (never cuts across knees!)
+        const color = own.role === 'collector' ? '#8efceec8' : own.warned ? '#ff6f8fe8' : '#ffd994b8'
+        ctx.save()
+        ctx.translate(x, y + 2)
+        ctx.scale(1, .42)
+        circle(ctx, 0, 0, 20, color, 2.2, own.warned ? [5, 5] : [])
+        ctx.restore()
+        // Subtle live voice emission halo around character when speaking
+        if (own.loud > .18 && !this.reduced) {
+          ctx.save()
+          ctx.translate(x, y + 2)
+          ctx.scale(1, .42)
+          const pulse = (t * 2.4) % 1
+          ctx.globalAlpha = (1 - pulse) * Math.min(.75, own.loud)
+          circle(ctx, 0, 0, 22 + pulse * (26 + own.loud * 28), own.role === 'collector' ? '#7efcf2' : '#ffcf7d', 2)
+          ctx.restore()
+        }
+        if (own.warned) textAt(ctx, `${Math.max(0, (own.due - tick) / hz).toFixed(1)}s`, x, y + 24, '#ffd3d4', '800 12px monospace')
       }
       const event = self && view.events.findLast(event => tick - event.tick < hz * .6 &&
         (event.kind === 'tag' || event.kind === 'pass' || event.kind === 'warn' || event.kind === 'decoy'))
@@ -471,10 +486,32 @@ export class World {
         textAt(ctx, tag, x, y - 72.5, '#f3d9be', '700 8.8px monospace')
       }
       if (charge && own.loud > .2 && !this.reduced && !this.low) {
-        for (let i = 0; i < 4; i++) {
-          const rise = (t * 2 + i / 4) % 1
-          oval(ctx, x + 24 * Math.sin(i * 5 + rise * 2.4), y - rise * 45, 1.4, 1.4, '#ffce77')
+        // Acoustic energy stream flowing from speaking Debtor toward active charging machine/exit!
+        const activeTarget = goals.find(g => g.active && Math.hypot(g.x - own.x, g.y - own.y) <= b.objectives.interactionRadiusTiles) ??
+          (exit?.available && Math.hypot(exit.point.x - own.x, exit.point.y - own.y) <= b.objectives.interactionRadiusTiles ? exit.point : null)
+        for (let i = 0; i < 5; i++) {
+          const rise = (t * 2.2 + i / 5) % 1
+          if (activeTarget) {
+            const tx = activeTarget.x * tile, ty = activeTarget.y * tile - 14
+            const px = x + (tx - x) * rise + Math.sin(rise * Math.PI * 2 + i) * 7
+            const py = (y - 22) + (ty - (y - 22)) * rise - Math.sin(rise * Math.PI) * 14
+            oval(ctx, px, py, 2.4 * (1 - rise * .35), 2.4 * (1 - rise * .35), i % 2 ? '#ffe694' : '#96f7e8')
+          } else {
+            oval(ctx, x + 22 * Math.sin(i * 5 + rise * 2.4), y - rise * 45, 1.8, 1.8, '#ffce77')
+          }
         }
+      }
+    }
+    // Lightweight ambient floating dust motes / wedding fairy sparkles on Medium/High for Debtor (never reveals hidden actors!)
+    if (own.role !== 'collector' && !this.reduced && !this.low) {
+      const count = this.quality === 'high' ? 18 : 10
+      const moteColor = this.map.rule?.kind === 'orbital' ? '#9cfcf255' : this.map.rule?.kind === 'wedding' ? '#ffe09970' : '#ffd9a055'
+      const cx = this.followed!.x * tile, cy = this.followed!.y * tile
+      for (let i = 0; i < count; i++) {
+        const u = (t * .08 + i / count) % 1
+        const mx = cx - 280 + ((i * 197) % 560) + Math.sin(t * 1.1 + i) * 18
+        const my = cy + 200 - u * 400
+        oval(ctx, mx, my, i % 3 === 0 ? 1.8 : 1.1, i % 3 === 0 ? 1.8 : 1.1, moteColor)
       }
     }
     for (const event of view.events) {

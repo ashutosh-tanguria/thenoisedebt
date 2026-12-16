@@ -25,14 +25,14 @@ export function character(ctx: Brush, x: number, y: number, role: Silhouette, pa
   ctx.translate(x, y)
   ctx.scale(size, size)
   if (!ghost) {
-    oval(ctx, 4, 1, collector ? 24 : 20, 8, '#17132363')
-    oval(ctx, 0, 1, collector ? 15 : 12, 4.1, '#150f1fb8')
+    oval(ctx, 4, 2, collector ? 22 : 18, collector ? 8.5 : 7, '#120d1d75')
+    oval(ctx, 0, 1.5, collector ? 15 : 12.5, 4.5, '#0f0a19c4')
   }
   ctx.translate(0, offset)
   ctx.scale(direction, 1)
   ctx.lineWidth = 2.2
   if (collector) {
-    uniformCollector(ctx, mapId, t, pace, lift, pose, back, side)
+    uniformCollector(ctx, mapId, t, pace, lift, pose, back, side, loud)
   } else if (role === 'librarian') {
     round(ctx, -9, -20, 18, 19, 7, '#79757f', '#252338')
     round(ctx, -9, -30, 18, 17, 8, '#c7b6a9', '#353044')
