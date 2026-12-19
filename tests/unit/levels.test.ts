@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bandText, calibrate, classifyBand, formatDbfs, Meter, rmsDb } from '../../apps/game/src/audio/levels.ts'
+import { autoCalibrate, bandText, calibrate, classifyBand, formatDbfs, Meter, presetFromGain, rmsDb, sensitivityGain } from '../../apps/game/src/audio/levels.ts'
 
 test('digital RMS stays finite at zero and represents only numeric intensity', () => {
   assert.equal(rmsDb(new Float32Array(2400)), -100)
@@ -46,4 +46,14 @@ test('meter tracks peak hold decay, signal bands, dBFS formatting and bounded ad
   // Adaptive background floor stays tightly bounded during quiet drift
   for (let i = 0; i < 200; i++) meter.sample(-60, cal, 100)
   assert.ok(meter.floorOffset > 0 && meter.floorOffset <= 2.5)
+})
+
+test('autoCalibrate resists brief room bumps and sensitivity presets map cleanly', () => {
+  const auto = autoCalibrate([-64, -63, -62, -62, -61, -28])
+  assert.ok(auto.floor <= -60 && auto.floor >= -65, 'p65 floor should ignore a single brief spike')
+  assert.ok(auto.range >= 14 && auto.range <= 30)
+  assert.equal(presetFromGain(sensitivityGain('low')), 'low')
+  assert.equal(presetFromGain(sensitivityGain('normal')), 'normal')
+  assert.equal(presetFromGain(sensitivityGain('high')), 'high')
+  assert.ok(sensitivityGain('high') > sensitivityGain('normal') && sensitivityGain('normal') > sensitivityGain('low'))
 })

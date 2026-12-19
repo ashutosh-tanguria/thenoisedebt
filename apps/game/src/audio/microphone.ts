@@ -1,6 +1,6 @@
 import { balance as b } from '../../../../packages/shared/src/config.ts'
-import { bandText, calibrate, classifyBand, formatDbfs, Meter, rmsDb, rmsToDb } from './levels.ts'
-import type { Calibration, IntensityBand } from './levels.ts'
+import { autoCalibrate, bandText, calibrate, classifyBand, formatDbfs, Meter, presetFromGain, rmsDb, rmsToDb, sensitivityGain } from './levels.ts'
+import type { Calibration, IntensityBand, SensitivityPreset } from './levels.ts'
 
 export type MicStage = 'off' | 'request' | 'quiet' | 'voice' | 'ready' | 'live' | 'error'
 const cadence = 20
@@ -12,10 +12,12 @@ export class Microphone {
   stage: MicStage = 'off'
   message = ''
   level = 0
-  sensitivity = 1
+  sensitivity = sensitivityGain('normal')
   permission = 'unavailable'
   calibrationProgress = 0
   processor: 'audioworklet' | 'analyser' | 'none' = 'none'
+  private silentMs = 0
+  private quickMode = false
   private request = 0
   private stream?: MediaStream
   private audio?: AudioContext
@@ -57,12 +59,18 @@ export class Microphone {
   get band(): IntensityBand { return this.fresh ? classifyBand(this.meter.value, this.meter.active, this.db) : 'silent' }
   get bandLabel() { return bandText(this.band) }
   get thresholdPosition() { return b.audio.activeThreshold }
+  get sensitivityPreset(): SensitivityPreset { return presetFromGain(this.sensitivity) }
+  set sensitivityPreset(preset: SensitivityPreset) { this.sensitivity = sensitivityGain(preset); this.update() }
   get problem() {
-    if (this.stage !== 'live' || this.fresh) return ''
-    if (document.hidden) return 'Microphone paused in background'
-    if (this.track?.muted || !this.track?.enabled) return 'Microphone muted · check your input device'
-    if (this.audio?.state !== 'running') return 'Audio paused · click or resume in settings'
-    return 'Waiting for fresh microphone samples'
+    if (this.stage !== 'live') return ''
+    if (!this.fresh) {
+      if (document.hidden) return 'Microphone paused in background'
+      if (this.track?.muted || !this.track?.enabled) return 'Microphone muted · check your input device'
+      if (this.audio?.state !== 'running') return 'Audio paused · click anywhere or resume in settings'
+      return 'Waiting for fresh microphone samples'
+    }
+    if (this.silentMs >= 4500) return 'No audio detected · check your mic mute switch or pick another input'
+    return ''
   }
   get diagnostics() {
     const settings = this.track?.getSettings()
@@ -116,10 +124,17 @@ export class Microphone {
     this.update()
   }
 
-  async start(deviceId = this.selectedDeviceId) {
+  async quickStart(deviceId = this.selectedDeviceId) {
+    this.quickMode = true
+    return this.start(deviceId, true)
+  }
+
+  async start(deviceId = this.selectedDeviceId, quick = false) {
     this.mode = 'microphone'
+    this.quickMode = quick
     this.rememberDevice(deviceId)
     this.stop()
+    this.quickMode = quick
     const request = ++this.request
     this.stage = 'request'
     this.calibrationProgress = 0
@@ -262,6 +277,8 @@ export class Microphone {
     this.processor = 'none'
     this.calibration = null
     this.calibrationProgress = 0
+    this.silentMs = 0
+    this.quickMode = false
     this.count = this.measuredMs = this.workletWindows = 0
     this.db = this.smoothDb = -100
     this.stage = 'off'
@@ -280,15 +297,17 @@ export class Microphone {
     const buffer = new Float32Array(analyser.fftSize)
     const quiet: number[] = []
     const comfortable: number[] = []
-    const quietMs = b.audio.quietCalibrationSec * 1000
-    const voiceMs = b.audio.comfortableCalibrationSec * 1000
+    const quietMs = this.quickMode ? 1200 : b.audio.quietCalibrationSec * 1000
+    const voiceMs = this.quickMode ? 0 : b.audio.comfortableCalibrationSec * 1000
     let last = performance.now()
     let audioTime = -1
     let calibratedMs = 0
     let stalledAt = last
     this.stage = 'quiet'
     this.calibrationProgress = 0
-    this.message = `Room tone · stay comfortably quiet for ${b.audio.quietCalibrationSec} seconds.`
+    this.message = this.quickMode
+      ? 'Quick setup · listening to room tone for 1 second…'
+      : `Room tone · stay comfortably quiet for ${b.audio.quietCalibrationSec} seconds.`
     this.update()
     this.timer = window.setInterval(() => {
       const now = performance.now()
@@ -318,6 +337,7 @@ export class Microphone {
       this.smoothDb += (this.db - this.smoothDb) * (1 - Math.exp(-elapsed / 70))
       if (this.calibration) {
         this.level = this.meter.sample(this.db, this.calibration, elapsed, this.sensitivity)
+        this.silentMs = this.db <= -92 ? this.silentMs + elapsed : 0
       } else {
         calibratedMs += elapsed
         this.meter.value = Math.max(0, Math.min(1, (this.db + 80) / 72))
@@ -326,19 +346,24 @@ export class Microphone {
         if (calibratedMs < quietMs) {
           this.calibrationProgress = Math.min(1, calibratedMs / quietMs)
           quiet.push(this.db)
-        } else if (calibratedMs < quietMs + voiceMs) {
+        } else if (voiceMs > 0 && calibratedMs < quietMs + voiceMs) {
           this.stage = 'voice'
           this.calibrationProgress = Math.min(1, (calibratedMs - quietMs) / voiceMs)
           this.message = 'Comfortable sound · speak naturally until calibration finishes.'
           comfortable.push(this.db)
         } else {
-          this.calibration = calibrate(quiet, comfortable)
-          if (!this.calibration) { this.fail('No usable voice range. Check the input device or mute, then retry in a quieter room.'); return }
+          this.calibration = this.quickMode ? autoCalibrate(quiet) : calibrate(quiet, comfortable)
+          if (!this.calibration) {
+            this.fail('No usable voice range. Try speaking normally during calibration, or use Quick Auto-Calibrate.')
+            return
+          }
           this.calibrationProgress = 1
           this.meter = new Meter()
           this.level = this.meter.sample(this.db, this.calibration, elapsed, this.sensitivity)
-          this.stage = 'ready'
-          this.message = 'Calibrated · speak to verify live signal, then choose Use microphone.'
+          this.stage = this.quickMode ? 'live' : 'ready'
+          this.message = this.quickMode
+            ? 'Microphone ready · speak naturally, no buttons needed!'
+            : 'Calibrated · speak to verify live signal, then choose Use microphone.'
         }
       }
       this.count++
