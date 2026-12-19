@@ -38,8 +38,8 @@ const playerId = () => randomBytes(9).toString('base64url')
 
 class Room {
   readonly players = new Set<Seat>()
-  readonly options: Pick<LobbyState, 'map' | 'mode' | 'series' | 'transfer'> = {
-    map: 'midnight_library', mode: 'classic', series: 'standard', transfer: true,
+  readonly options: Pick<LobbyState, 'map' | 'mode' | 'series' | 'transfer' | 'duration'> = {
+    map: 'midnight_library', mode: 'classic', series: 'standard', transfer: true, duration: 'standard',
   }
   host: Seat | null = null
   stage: LobbyState['phase'] = 'lobby'
@@ -164,7 +164,8 @@ class Room {
     }
     const actors = new Map(seats.map(seat => [seat, playerId()]))
     const state = new Round(getMap(this.options.map), {
-      mode: this.options.mode, seed: randomBytes(4).readUInt32LE(), collector: seats.indexOf(collector), transfer: this.options.transfer,
+      mode: this.options.mode, seed: randomBytes(4).readUInt32LE(), collector: seats.indexOf(collector),
+      transfer: this.options.transfer, duration: this.options.duration,
       participants: seats.map(seat => ({ id: actors.get(seat)!, name: seat.profile.name, palette: seat.profile.avatar })),
     })
     this.live = { serial: this.serial, state, actors }
@@ -220,7 +221,10 @@ class Room {
         case 'rules':
           if (!findMap(message.map)) return 'unavailable'
           if (this.options.map !== message.map) for (const player of this.players) player.ready = false
-          Object.assign(this.options, { map: message.map, mode: message.mode, series: message.series, transfer: message.transfer })
+          Object.assign(this.options, {
+            map: message.map, mode: message.mode, series: message.series, transfer: message.transfer,
+            duration: message.duration ?? this.options.duration,
+          })
           break
         case 'lock': this.locked = message.locked; break
         default: return 'unavailable'

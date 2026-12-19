@@ -32,6 +32,10 @@ export class PracticeBot {
       const found = view.actors.find(actor => actor.role === 'debtor')
       if (found && distance(own, found) <= balance.movement.tagRadiusTiles && tick >= own.nextTag) {
         action = { kind: 'tag', id: this.order++ }
+      } else if (found && distance(own, found) > balance.movement.tagRadiusTiles && distance(own, found) < 4.5 && tick >= own.nextDash) {
+        action = { kind: 'dash', id: this.order++ }
+      } else if (!found && tick >= own.nextAbility && tick > huntAt + 120 && tick % 90 === this.slot % 90) {
+        action = { kind: 'ability', id: this.order++ }
       }
       const contact = [...view.contacts].reverse().find(c => c.kind === 'echo' || c.kind === 'bill' || c.kind === 'ambient' || c.kind === 'exit')
       const patrol = this.map?.rule ? [...this.map.stations, ...this.map.debtors.slice(0, 3)] : [{ x: 20.5, y: 13.4 }, { x: 7, y: 21 }, { x: 21.5, y: 23.5 }, { x: 33.5, y: 21.5 }, { x: 35.5, y: 7.6 }, { x: 19.8, y: 6.4 }]
@@ -49,6 +53,8 @@ export class PracticeBot {
         .filter(goal => goal.progress < 1).sort((a, b) => distance(own, a) - distance(own, b))[0]
       if (collector && distance(own, collector) < 4.2) {
         whisper = true
+        if (tick >= own.nextDash && distance(own, collector) < 3.4) action = { kind: 'dash', id: this.order++ }
+        else if (own.abilityCharges > 0 && tick >= own.nextAbility && distance(own, collector) < 3.8) action = { kind: 'ability', id: this.order++ }
         const refuges = this.map?.rule ? [...this.map.debtors] : [{ x: 6.5, y: 12.5 }, { x: 16.4, y: 18.7 }, { x: 23.5, y: 23.5 }, { x: 34.5, y: 17.5 }]
         target = refuges.sort((a, b) => distance(b, collector) - distance(a, collector))[0]
       } else if (this.drill && view.huntAt + 160 > tick) {
