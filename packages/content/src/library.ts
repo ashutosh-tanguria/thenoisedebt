@@ -47,6 +47,13 @@ export const library: LibraryMap = {
   debtors: [{ x: 19, y: 23.3 }, { x: 20.2, y: 23.1 }, { x: 32, y: 21 }, { x: 7.5, y: 19.5 },
     { x: 17.5, y: 21.5 }, { x: 35.5, y: 17.5 }, { x: 7.1, y: 14.5 }],
   exit: { x: 34.5, y: 26.6 },
+  interactives: [
+    { id: 'lib_slip', kind: 'slip', label: 'Waxed Floor', x: 16.5, y: 17.5 },
+    { id: 'lib_bell', kind: 'bell', label: 'Desk Bell', x: 22.5, y: 15.5 },
+    { id: 'lib_boost', kind: 'boost', label: 'Runner Rug', x: 20.5, y: 12.5 },
+    { id: 'lib_hide_w', kind: 'hide', label: 'Book Alcove', x: 4.5, y: 11.5 },
+    { id: 'lib_hide_e', kind: 'hide', label: 'Reading Booth', x: 29.5, y: 21.5 },
+  ],
   quiet: { x: 29, y: 11, w: 9, h: 7 },
   shushRoute: [{ x: 33.5, y: 13.5 }, { x: 33.5, y: 17.4 }, { x: 35.5, y: 17.4 }, { x: 35.5, y: 13.5 }],
   signature: { multiplier: 2, radius: 4, effective: .7, sustainSec: .35, slowSec: 1, cooldownSec: 15 },

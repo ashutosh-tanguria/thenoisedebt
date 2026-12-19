@@ -1,10 +1,11 @@
-import type { BaseMap, Prop, PropKind, Rect, VenueMap } from '../../shared/src/map.ts'
+import type { BaseMap, InteractiveKind, InteractiveProp, Prop, PropKind, Rect, VenueMap } from '../../shared/src/map.ts'
 
 const room = (name: string, hue: BaseMap['rooms'][number]['hue'], x: number, y: number, w: number, h: number) => ({ name, hue, x, y, w, h })
 const wall = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h })
 const prop = (kind: PropKind, x: number, y: number, w: number, h: number): Prop => ({ kind, x, y, w, h })
 const point = (x: number, y: number) => ({ x: x + .5, y: y + .5 })
 const station = (id: string, name: string, x: number, y: number) => ({ id, name, style: id, ...point(x, y) })
+const interactive = (id: string, kind: InteractiveKind, label: string, x: number, y: number): InteractiveProp => ({ id, kind, label, ...point(x, y) })
 const points = (...coordinates: [number, number][]) => coordinates.map(([x, y]) => point(x, y))
 const wings = (standard: Rect, compact: Rect) => ({ standard: [standard], compact: [standard, compact] })
 
@@ -27,6 +28,13 @@ export const hostel: VenueMap = {
   stations: [station('geyser', 'Geyser', 10, 9), station('cooler', 'Water Cooler', 26, 20), station('mess', 'Mess Bell', 12, 35)],
   collector: point(26, 6), debtors: points([21, 24], [28, 24], [42, 29], [9, 27], [37, 33], [6, 34], [43, 18]),
   exit: point(41, 35), exitName: 'Main Gate', rule: { kind: 'hostel' },
+  interactives: [
+    interactive('hos_slip', 'slip', 'Soapy Puddle', 11, 11),
+    interactive('hos_bell', 'bell', 'Bucket Stack', 24, 14),
+    interactive('hos_boost', 'boost', 'Corridor Dash', 20, 7),
+    interactive('hos_hide_1', 'hide', 'Laundry Curtain', 10, 19),
+    interactive('hos_hide_2', 'hide', 'Bunk Nook', 38, 19),
+  ],
   closures: wings(wall(2, 23, 2, 3), wall(45, 3, 3, 7)),
 }
 
@@ -48,6 +56,13 @@ export const metro: VenueMap = {
   stations: [station('tickets', 'Ticket Gate', 8, 11), station('vending', 'Vending Machine', 55, 15), station('dispatch', 'Announcement Terminal', 32, 15)],
   collector: point(30, 6), debtors: points([18, 18], [27, 20], [42, 19], [7, 18], [54, 18], [12, 6], [54, 10]),
   exit: point(52, 5), exitName: 'Last Train', rule: { kind: 'metro' },
+  interactives: [
+    interactive('met_slip', 'slip', 'Wet Platform', 22, 8),
+    interactive('met_bell', 'bell', 'Loose Turnstile', 46, 9),
+    interactive('met_boost', 'boost', 'Moving Walkway', 36, 9),
+    interactive('met_hide_1', 'hide', 'Ticket Booth', 15, 18),
+    interactive('met_hide_2', 'hide', 'Locker Alcove', 43, 18),
+  ],
   closures: wings(wall(5, 22, 7, 1), wall(2, 13, 2, 7)),
 }
 
@@ -70,6 +85,13 @@ export const wedding: VenueMap = {
   stations: [station('dhol', 'Dhol Station', 24, 29), station('generator', 'Generator', 56, 16), station('chandelier', 'Chandelier Switch', 44, 18)],
   collector: point(35, 8), debtors: points([23, 36], [44, 36], [56, 37], [10, 33], [14, 13], [60, 28], [45, 25]),
   exit: point(35, 45), exitName: 'Decorated Gate',
+  interactives: [
+    interactive('wed_slip', 'slip', 'Spilled Punch', 53, 22),
+    interactive('wed_bell', 'bell', 'Brass Thali Stack', 39, 31),
+    interactive('wed_boost', 'boost', 'Dance Spin Pad', 30, 31),
+    interactive('wed_hide_1', 'hide', 'Marigold Tent', 12, 20),
+    interactive('wed_hide_2', 'hide', 'Silk Drape', 48, 39),
+  ],
   rule: { kind: 'wedding', console: point(32, 20), procession: [point(35, 23), point(35, 41)] },
   closures: wings(wall(3, 8, 5, 7), wall(62, 26, 4, 4)),
 }
@@ -94,6 +116,13 @@ export const orbital: VenueMap = {
   stations: [station('oxygen', 'Oxygen Scrubber', 12, 27), station('coolant', 'Coolant Pump', 36, 14), station('comms', 'Communications Array', 21, 26)],
   collector: point(23, 13), debtors: points([20, 31], [28, 32], [34, 38], [8, 31], [16, 34], [30, 27], [6, 17]),
   exit: point(19, 39), exitName: 'Escape Pod',
+  interactives: [
+    interactive('orb_slip', 'slip', 'Coolant Leak', 30, 17),
+    interactive('orb_bell', 'bell', 'Wrench Rack', 23, 19),
+    interactive('orb_boost', 'boost', 'Grav Strip', 18, 28),
+    interactive('orb_hide_1', 'hide', 'Cryo Alcove', 13, 21),
+    interactive('orb_hide_2', 'hide', 'Cargo Bay Nook', 33, 29),
+  ],
   rule: { kind: 'orbital', vacuum: wall(6, 2, 33, 4),
     airlocks: [{ inside: point(9, 10), outside: point(9, 4) }, { inside: point(35, 10), outside: point(35, 4) }] },
   closures: wings(wall(38, 36, 2, 5), wall(3, 9, 3, 2)),
@@ -117,6 +146,13 @@ export const toy: VenueMap = {
   stations: [station('music', 'Music Box', 10, 16), station('depot', 'Toy Train Depot', 32, 15), station('piano', 'Piano Mat', 23, 30)],
   collector: point(23, 7), debtors: points([15, 25], [27, 26], [34, 27], [6, 23], [20, 31], [15, 35], [34, 21]),
   exit: point(10, 30), exitName: 'Toy Chest',
+  interactives: [
+    interactive('toy_slip', 'slip', 'Marble Spill', 18, 21),
+    interactive('toy_bell', 'bell', 'Giant Rubber Duck', 26, 16),
+    interactive('toy_boost', 'boost', 'Race Track Strip', 21, 13),
+    interactive('toy_hide_1', 'hide', 'Plushie Pile', 10, 12),
+    interactive('toy_hide_2', 'hide', 'Cardboard Fort', 28, 27),
+  ],
   rule: { kind: 'toy', pads: points([11, 22], [21, 15], [30, 19], [24, 28], [13, 29]) },
   closures: wings(wall(2, 7, 2, 7), wall(35, 32, 2, 6)),
 }

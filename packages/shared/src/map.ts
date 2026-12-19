@@ -3,6 +3,8 @@ import type { Point } from './core.ts'
 export interface Rect extends Point { w: number; h: number }
 export type PropKind = 'bed' | 'desk' | 'laundry' | 'locker' | 'table' | 'notice' | 'turnstile' | 'train' | 'kiosk' | 'luggage' | 'signal' | 'dais' | 'floral' | 'fabric' | 'buffet' | 'dhol' | 'crate' | 'lab' | 'tank' | 'garden' | 'pod' | 'solar' | 'blocks' | 'castle' | 'plush' | 'rings' | 'toytrain' | 'shelf' | 'study' | 'cabinet' | 'counter' | 'planter' | 'pillar' | 'globe' | 'cart' | 'bench' | 'ladder'
 export interface Prop extends Rect { kind: PropKind; shade?: number }
+export type InteractiveKind = 'slip' | 'bell' | 'boost' | 'hide'
+export interface InteractiveProp extends Point { id: string; kind: InteractiveKind; label: string }
 export interface Station extends Point { id: string; name: string; style: string }
 export interface AcousticPortal { from: Point; to: Point; costTiles: number }
 export type Layout = 'compact' | 'standard' | 'full'
@@ -23,6 +25,7 @@ export interface BaseMap {
   debtors: Point[]
   exit: Point
   exitName?: string
+  interactives?: readonly InteractiveProp[]
   acousticPortals?: readonly AcousticPortal[]
   closures?: Partial<Record<Layout, readonly Rect[]>>
 }
@@ -83,7 +86,7 @@ export function makeGrid(map: LevelMap, variant: Layout | boolean = 'full'): Gri
       for (let x = wall.x; x < wall.x + wall.w; x++) grid.solid[indexAt(grid, x, y)] = 1
     }
   }
-  for (const point of [map.collector, ...map.debtors, ...map.stations, map.exit, ...landmarks]) {
+  for (const point of [map.collector, ...map.debtors, ...map.stations, map.exit, ...(map.interactives ?? []), ...landmarks]) {
     if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !fits(grid, point)) throw new Error(`Blocked map point: ${point.x},${point.y}`)
   }
   if (map.stations.length < 3 || new Set(map.stations.map(station => station.id)).size !== map.stations.length ||
