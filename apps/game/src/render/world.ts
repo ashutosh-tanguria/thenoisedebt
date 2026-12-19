@@ -77,6 +77,9 @@ export class World {
   private dpr = 1
   private followed: Point | null = null
   private lookingAt = ''
+  private shakeAmp = 0
+  private lastEventId = 0
+  private readonly particles: { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; r: number }[] = []
   readonly radar = this.scope.canvas
   quality: Quality = 'medium'
   get low() { return this.quality === 'low' }
@@ -195,7 +198,20 @@ export class World {
     this.roundPose = undefined
     this.followed = null
     this.nearKey = ''
+    this.shakeAmp = 0
+    this.lastEventId = 0
+    this.particles.length = 0
     this.scope.reset()
+  }
+
+  private burst(x: number, y: number, color: string, count = 10, speed = 75) {
+    if (this.reduced || this.low) return
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length >= 96) this.particles.shift()
+      const a = (i / count) * tau + Math.random() * .5
+      const s = speed * (.45 + Math.random() * .75)
+      this.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 12, life: .55 + Math.random() * .35, max: .9, color, r: 2 + Math.random() * 2 })
+    }
   }
 
   private prepare(view: View | null, dt: number) {
@@ -215,9 +231,18 @@ export class World {
       const k = this.reduced ? 1 : 1 - Math.exp(-dt / 50)
       this.followed.x += (view.own.x - this.followed.x) * k
       this.followed.y += (view.own.y - this.followed.y) * k
-      this.x = w / 2 - this.followed.x * tile * this.scale
-      this.y = h * (w < 660 ? .47 : .52) - this.followed.y * tile * this.scale
+      if (!this.reduced && this.shakeAmp > .05) {
+        this.shakeAmp *= Math.exp(-dt / 90)
+      } else this.shakeAmp = 0
+      const shakeX = this.shakeAmp ? (Math.random() - .5) * this.shakeAmp * 2 : 0
+      const shakeY = this.shakeAmp ? (Math.random() - .5) * this.shakeAmp * 2 : 0
+      this.x = w / 2 - this.followed.x * tile * this.scale + shakeX
+      this.y = h * (w < 660 ? .47 : .52) - this.followed.y * tile * this.scale + shakeY
+      // Chase tension vignette pulse when Debtor sees the Collector close by
+      const hunterNear = view.own.role === 'debtor' && view.actors.some(a => a.role === 'collector' && distance(view.own, a) <= 5.5)
+      this.vignette.dataset.chase = hunterNear ? '1' : '0'
     } else {
+      this.vignette.dataset.chase = '0'
       this.scale = Math.max(w / 1400, h / 950) * (w < 660 ? 1.02 : 1.26)
       this.x = w * (w < 660 ? .72 : .70) - 20.0 * tile * this.scale
       this.y = h * (w < 660 ? .50 : .54) - 16.1 * tile * this.scale
@@ -269,7 +294,9 @@ export class World {
     ctx.scale(this.scale, this.scale)
     const t = this.reduced ? 1 : time / 1000
     if (view) {
+      this.consumeEffects(view, dt)
       const shown = this.play(ctx, view, t, visualTick, waypoint)
+      this.drawParticles(ctx, dt)
       this.scope.draw(shown, visualTick, time, this.reduced, this.grid.width, liveLevel)
     } else this.title(ctx, t)
     ctx.restore()
@@ -406,6 +433,7 @@ export class World {
     } else {
       this.drawVenueCues(ctx, view, t)
     }
+    this.drawInteractives(ctx, view, t)
     const pulseRing = this.reduced ? 0.5 : (Math.sin(t * 4.2) + 1) / 2
     for (const goal of goals) {
       if (!this.onScreen(goal.x * tile, goal.y * tile, 72)) continue
@@ -469,11 +497,11 @@ export class World {
       if (!self && !this.onScreen(x, y, 65)) continue
       if (self) {
         // Grounded perspective floor ring beneath the character's feet (never cuts across knees!)
-        const color = own.role === 'collector' ? '#8efceec8' : own.warned ? '#ff6f8fe8' : '#ffd994b8'
+        const color = own.role === 'collector' ? (own.senseUntil > tick ? '#56f5ff' : '#8efceec8') : own.boosted ? '#91f7b4' : own.warned ? '#ff6f8fe8' : '#ffd994b8'
         ctx.save()
         ctx.translate(x, y + 2)
         ctx.scale(1, .42)
-        circle(ctx, 0, 0, 20, color, 2.2, own.warned ? [5, 5] : [])
+        circle(ctx, 0, 0, own.senseUntil > tick ? 26 : 20, color, own.senseUntil > tick ? 3 : 2.2, own.warned ? [5, 5] : [])
         ctx.restore()
         // Subtle live voice emission halo around character when speaking
         if (own.loud > .18 && !this.reduced) {
@@ -510,8 +538,37 @@ export class World {
             event && event.kind === 'pass' ? event.message.startsWith('Incoming') ? 'warn' : 'pass' :
               event && event.kind === 'warn' ? 'warn' : event && event.kind === 'decoy' ? 'decoy' : charge ? 'charge' : undefined
       const size = own.role !== 'collector' && this.map.rule?.kind === 'toy' ? 1.05 : 1.17
+      // Dash afterimage trail
+      if (actor.dashing && !this.reduced) {
+        const dx = Math.cos(actor.angle) * 14, dy = Math.sin(actor.angle) * 14
+        ctx.save()
+        ctx.globalAlpha = .28
+        character(ctx, x - dx, y - dy, actor.role, actor.palette, actor.angle, t - .08, true, 0, size * .96, view.mapId, pose)
+        ctx.globalAlpha = .14
+        character(ctx, x - dx * 2, y - dy * 2, actor.role, actor.palette, actor.angle, t - .15, true, 0, size * .92, view.mapId, pose)
+        ctx.restore()
+      }
+      ctx.save()
+      if (actor.hiding) ctx.globalAlpha = .62
+      if (actor.slipping && !this.reduced) {
+        ctx.translate(x, y)
+        ctx.rotate(Math.sin(t * 24) * .26)
+        ctx.translate(-x, -y)
+      }
       character(ctx, x, y, actor.role, actor.palette, actor.angle, t, actor.moving && !this.reduced, self ? own.loud : 0,
         size, view.mapId, pose)
+      ctx.restore()
+      if (self && own.hiding) {
+        round(ctx, x - 26, y - 78, 52, 13, 4, '#1b2b34e6', '#8debd8')
+        textAt(ctx, 'HIDDEN', x, y - 68.5, '#9ff7e4', '700 8px monospace')
+      }
+      if (actor.emote) {
+        const glyph = actor.emote === 'shh' ? 'SHH!' : actor.emote === 'panic' ? 'AACK!' : actor.emote === 'taunt' ? 'HAHA!' : 'WOO!'
+        const bg = actor.emote === 'panic' ? '#ff6f8f' : actor.emote === 'taunt' ? '#ffd37c' : actor.emote === 'yay' ? '#86f2b3' : '#8ce4f5'
+        const bob = this.reduced ? 0 : Math.sin(t * 10) * 2.5
+        round(ctx, x - 22, y - 96 + bob, 44, 18, 9, bg, '#1c1528')
+        textAt(ctx, glyph, x, y - 84 + bob, '#1a1224', '800 9px monospace')
+      }
       if (actor.bot || !self) {
         const tag = actor.bot ? `${actor.name.toUpperCase()} · BOT` : actor.name.slice(0, 18)
         const tagWidth = tag.length * 5.8 + 6
@@ -694,5 +751,107 @@ export class World {
     round(ctx, lx - boxW / 2, ly - 10, boxW, 20, 4, '#1b1626eb', target.color)
     textAt(ctx, caption, lx, ly + 3.5, target.color, '700 9.5px monospace')
     ctx.restore()
+  }
+
+  private consumeEffects(view: View, dt: number) {
+    if (!view.events.length) { this.lastEventId = 0; return }
+    const newest = view.events[view.events.length - 1].id
+    if (newest < this.lastEventId) this.lastEventId = 0
+    for (const ev of view.events) {
+      if (ev.id <= this.lastEventId) continue
+      const at = ev.at ?? view.own
+      const px = at.x * tile, py = at.y * tile
+      if (ev.kind === 'dash') {
+        this.burst(px, py, view.own.role === 'collector' ? '#7ff2ff' : '#ffd88a', 7, 55)
+      } else if (ev.kind === 'slip') {
+        this.burst(px, py, '#88e3ff', 12, 85)
+        if (!this.reduced) this.shakeAmp = Math.max(this.shakeAmp, 3.2)
+      } else if (ev.kind === 'boost') {
+        this.burst(px, py, '#93f7b8', 10, 80)
+      } else if (ev.kind === 'bell') {
+        this.burst(px, py, '#ffcf76', 12, 95)
+        if (!this.reduced) this.shakeAmp = Math.max(this.shakeAmp, 2.8)
+      } else if (ev.kind === 'distract') {
+        const dest = ev.to ?? at
+        this.burst(dest.x * tile, dest.y * tile, '#ffb37b', 10, 75)
+      } else if (ev.kind === 'sense') {
+        this.burst(px, py, '#6df4ff', 14, 105)
+      } else if (ev.kind === 'ready' || ev.kind === 'power' || ev.kind === 'escape') {
+        this.burst(px, py, '#91f5b4', 18, 115)
+        this.burst(px, py, '#ffd984', 10, 90)
+        if (!this.reduced) this.shakeAmp = Math.max(this.shakeAmp, 3.5)
+      } else if (ev.kind === 'tag') {
+        this.burst(px, py, '#ff7d9e', 16, 110)
+        if (!this.reduced) this.shakeAmp = Math.max(this.shakeAmp, 4.2)
+      }
+    }
+    this.lastEventId = newest
+    // Light footstep puff while running
+    if (!this.reduced && !this.low && view.own.moving && Math.random() < dt / 180) {
+      if (this.particles.length < 96) {
+        this.particles.push({
+          x: view.own.x * tile + (Math.random() - .5) * 8,
+          y: view.own.y * tile + 4,
+          vx: (Math.random() - .5) * 14,
+          vy: -8 - Math.random() * 12,
+          life: .34, max: .34,
+          color: view.own.boosted ? '#9cf7c2' : '#e8d5c0a0', r: 2.2,
+        })
+      }
+    }
+  }
+
+  private drawParticles(ctx: Brush, dt: number) {
+    if (!this.particles.length) return
+    const sec = Math.min(dt / 1000, .05)
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i]
+      p.life -= sec
+      if (p.life <= 0) { this.particles.splice(i, 1); continue }
+      p.x += p.vx * sec
+      p.y += p.vy * sec
+      p.vx *= .94
+      p.vy *= .94
+      ctx.save()
+      ctx.globalAlpha = clamp(p.life / p.max, 0, 1)
+      oval(ctx, p.x, p.y, p.r, p.r, p.color)
+      ctx.restore()
+    }
+  }
+
+  private drawInteractives(ctx: Brush, view: View, t: number) {
+    const props = this.map.interactives
+    if (!props?.length) return
+    const hunter = view.own.role === 'collector'
+    for (const prop of props) {
+      const x = prop.x * tile, y = prop.y * tile
+      if (!this.onScreen(x, y, 56)) continue
+      if (hunter && distance(view.own, prop) > b.movement.nearFieldTiles + 1.6) continue
+      const near = distance(view.own, prop) <= 2.4
+      if (prop.kind === 'slip') {
+        oval(ctx, x, y, 22, 13, '#72d4f552')
+        oval(ctx, x - 5, y - 2, 11, 5, '#b6f0ff66')
+        oval(ctx, x + 7, y + 3, 6, 3, '#d6f8ff58')
+        if (near) textAt(ctx, 'SLIP', x, y - 16, '#9beeff', '700 8px monospace')
+      } else if (prop.kind === 'boost') {
+        const shift = this.reduced ? 0 : (t * 28) % 14
+        round(ctx, x - 20, y - 12, 40, 24, 6, '#264d4499', '#7ef7b8a8')
+        for (const ox of [-10, 0, 10]) {
+          const cx = x + ((ox + shift + 15) % 30) - 15
+          line(ctx, '#9effc8', 2, cx - 3, y - 5, cx + 3, y, cx - 3, y + 5)
+        }
+        if (near) textAt(ctx, 'BOOST', x, y - 18, '#9effc8', '700 8px monospace')
+      } else if (prop.kind === 'bell') {
+        oval(ctx, x, y + 4, 15, 7, '#1b142480')
+        round(ctx, x - 11, y - 11, 22, 18, 9, '#f0b95d', '#2b1e33')
+        oval(ctx, x, y - 12, 4, 3, '#ffe5a3')
+        circle(ctx, x, y - 2, 16 + (this.reduced ? 0 : Math.sin(t * 4) * 2), '#ffcf7655', 1.4, [4, 4])
+        if (near) textAt(ctx, prop.label.toUpperCase(), x, y - 20, '#ffd88a', '700 8px monospace')
+      } else if (prop.kind === 'hide') {
+        round(ctx, x - 21, y - 16, 42, 32, 8, '#1e2c3880', '#84d8d4a0')
+        circle(ctx, x, y, 16, '#92eee270', 1.5, [5, 4])
+        if (near && !hunter) textAt(ctx, 'HIDE SPOT', x, y - 21, '#9cf5ea', '700 8px monospace')
+      }
+    }
   }
 }
