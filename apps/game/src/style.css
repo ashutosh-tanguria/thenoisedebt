@@ -510,3 +510,69 @@ kbd{font:700 10px var(--mono);color:#ffdbab;border:1px solid #cda48258;border-ra
   .mission-checklist{display:none}
   .mission-mechanic{display:none}
 }
+
+
+/* Party abilities, chase tension vignette & microphone sensitivity presets */
+.world-vignette[data-chase="1"] {
+  box-shadow: inset 0 0 110px rgba(255, 86, 114, .42), inset 0 0 36px rgba(255, 110, 128, .28);
+  animation: chasePulse 1.05s ease-in-out infinite;
+}
+@keyframes chasePulse {
+  0%, 100% { opacity: .65; }
+  50% { opacity: 1; }
+}
+.ability-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+  pointer-events: auto;
+}
+.ability-pill {
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 220, 166, .34);
+  background: rgba(24, 19, 36, .88);
+  color: #f7e4c6;
+  font: 700 11.5px/1 'Space Grotesk', system-ui, sans-serif;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform .12s ease, border-color .15s ease, background .15s ease, opacity .15s ease;
+}
+.ability-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #ffd382;
+  background: rgba(42, 33, 62, .94);
+}
+.ability-pill:disabled {
+  opacity: .48;
+  cursor: default;
+}
+.ability-pill.emote-pill {
+  border-color: rgba(140, 232, 238, .35);
+  color: #baf7f2;
+}
+.sens-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: #dcd0c0;
+}
+.sens-presets button {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+.sens-presets button.active {
+  background: #f5b971;
+  color: #191324;
+  border-color: #ffd89b;
+}
+@media (max-width: 680px) {
+  .ability-bar { gap: 4px; margin-bottom: 4px; }
+  .ability-pill { padding: 6px 8px; font-size: 10px; }
+}

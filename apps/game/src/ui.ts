@@ -21,15 +21,15 @@ export const page = `
     <span class="edition">AFTER-HOURS DIVISION</span>
   </header>
   <div class="title-body">
-    <p class="title-kicker"><i></i> A VOICE-DRIVEN HIDE-AND-SEEK GAME</p>
+    <p class="title-kicker"><i></i> MULTIPLAYER SOUND-DRIVEN PARTY GAME · 2–8 PLAYERS</p>
     <h1>NOISE<br><em>DEBT<span>.</span></em></h1>
-    <p class="tagline">Silence is expensive.</p>
-    <p class="pitch">Use sound to power escape machines—or sweep the dark as the Collector.<br class="wide-break"> Every noise adds Debt that turns into a radar Bill if you don't pass it first.</p>
+    <p class="tagline">Sneak. Make noise. Escape the chaos.</p>
+    <p class="pitch">Complete tasks with your voice (or buttons) and escape before the Collector catches you.<br class="wide-break"> Slip on spills, toss distractions, pass your noise alerts, and outplay your friends!</p>
     <div class="title-actions">
-      <button id="online" class="primary">PRIVATE ROOMS <b aria-hidden="true">↗</b></button>
+      <button id="online" class="primary">PLAY WITH FRIENDS <b aria-hidden="true">↗</b></button>
       <button id="play" class="secondary">PLAY SOLO</button>
-      <button id="tutorial-btn" class="secondary tutorial-cta">INTERACTIVE TUTORIAL</button>
-      <button id="practice" class="secondary">FIELD TRAINING</button>
+      <button id="tutorial-btn" class="secondary tutorial-cta">2-MIN TUTORIAL</button>
+      <button id="practice" class="text-button">Quick Drill</button>
     </div>
     <div class="title-mic-row">
       <button id="title-microphone" class="mic-pill-btn"><i class="mic-pill-dot" aria-hidden="true"></i><span id="title-mic-label">Set up microphone</span></button>
@@ -103,7 +103,7 @@ export const page = `
   <div id="room-connection" class="room-connection" role="status" hidden></div>
   <div class="control-left">
     <div id="joystick" class="joystick" aria-label="Touch movement"><i></i></div>
-    <div class="key-guide"><span><kbd>W A S D</kbd> Move</span><span id="desktop-noise"><kbd>Q</kbd> Noise</span><span id="desktop-action"><kbd>SPACE</kbd> <b id="action-key">Charge</b></span><span id="desktop-whisper"><kbd>SHIFT</kbd> Whisper</span></div>
+    <div class="key-guide"><span><kbd>W A S D</kbd> Move</span><span id="desktop-noise"><kbd>Q</kbd> Noise</span><span id="desktop-action"><kbd>SPACE</kbd> <b id="action-key">Charge</b></span><span><kbd>C</kbd> Dash</span><span><kbd>F</kbd> Ability</span><span><kbd>T</kbd> Emote</span><span id="desktop-whisper"><kbd>SHIFT</kbd> Whisper</span></div>
   </div>
   <div class="hud-meter">
     <div id="interaction" class="interaction" hidden></div>
@@ -115,6 +115,11 @@ export const page = `
   </div>
   <p id="venue-status" class="venue-status" hidden></p>
   <div class="control-right">
+    <div class="ability-bar" aria-label="Party abilities">
+      <button id="dash-btn" class="ability-pill" type="button">Dash <kbd>C</kbd></button>
+      <button id="ability-btn" class="ability-pill" type="button">Distract <kbd>F</kbd></button>
+      <button id="emote-btn" class="ability-pill emote-pill" type="button" title="Cycle party emote (T)">Emote <kbd>T</kbd></button>
+    </div>
     <button id="pass" class="pass" hidden>PASS <kbd>E</kbd></button>
     <div class="touch-actions"><button id="whisper" aria-pressed="false">Whisper</button><button id="noise" aria-pressed="false">Noise</button><button id="action">Charge</button></div>
   </div>
@@ -223,6 +228,7 @@ export const page = `
       <label><span id="room-map-label">Map</span><select id="room-map" aria-labelledby="room-map-label"></select></label>
       <label><span id="room-mode-label">Mode</span><select id="room-mode" aria-labelledby="room-mode-label"><option value="classic">Classic Escape</option><option value="hide">Pure Hide &amp; Seek</option></select></label>
       <label><span id="room-series-label">Match</span><select id="room-series" aria-labelledby="room-series-label"><option value="standard">3 rounds</option><option value="single">1 round</option><option value="rotation">Full role rotation</option></select></label>
+      <label><span id="room-duration-label">Round Length</span><select id="room-duration" aria-labelledby="room-duration-label"><option value="short">Quick (90s)</option><option value="standard" selected>Standard (2.5m)</option><option value="long">Long (3.5m)</option></select></label>
     </div>
     <div class="map-preview">
       <canvas id="room-preview" width="300" height="130" role="img"></canvas>
@@ -262,6 +268,7 @@ export const page = `
     <div class="cast-gallery"><p class="cast-gallery-title">Meet the Debtors</p><div id="cast-gallery"></div></div>
     <div class="cast-gallery collector-gallery"><p class="cast-gallery-title">Venue Collectors</p><div id="collector-gallery"></div></div>
     <label class="setting-range">Map <select id="solo-map"></select></label>
+    <label class="setting-range">Round length <select id="solo-duration"><option value="short">Quick (90s)</option><option value="standard" selected>Standard (2.5m)</option><option value="long">Long (3.5m)</option></select></label>
     <div class="map-preview">
       <canvas id="solo-preview" width="300" height="130" role="img"></canvas>
       <div>
@@ -345,7 +352,7 @@ export const page = `
     <li data-step="verify">4. Verified</li>
   </ol>
   <label class="setting-range" id="mic-device-label" hidden>Microphone <select id="mic-device"><option value="">System default</option></select></label>
-  <div class="setting-actions"><button id="calibrate" class="primary">Calibrate microphone</button><button id="mic-test" class="secondary">Test microphone</button><button id="button-input" class="secondary">Use button input</button></div>
+  <div class="setting-actions"><button id="mic-quick" class="primary" type="button">Quick Auto-Calibrate (1s)</button><button id="calibrate" class="secondary" type="button">Manual calibrate</button><button id="mic-test" class="secondary" type="button">Test microphone</button><button id="button-input" class="secondary" type="button">Use button input</button></div>
   <div id="mic-status" aria-live="polite">Button input · hold Q or tap Noise on touch.</div>
   <div class="cal-live-row">
     <div class="cal-meter" role="meter" aria-label="Relative microphone intensity" aria-valuemin="0" aria-valuemax="255" aria-valuenow="0"><i id="cal-fill"></i><em id="cal-peak" aria-hidden="true"></em><b aria-hidden="true"></b></div>
@@ -354,7 +361,13 @@ export const page = `
   <div id="mic-preview" class="mic-preview" hidden><canvas id="cal-sweep" width="90" height="78" aria-label="Acoustic sonar preview with a wall and two openings"></canvas><span id="cal-range"></span></div>
   <details id="mic-lab"><summary>Microphone diagnostics</summary><pre id="mic-details"></pre></details>
   <div class="setting-actions"><button id="mic-use" class="primary" hidden>Use microphone</button><button id="mic-resume" class="secondary" hidden>Resume microphone</button><button id="mic-stop" class="secondary" hidden>Stop microphone</button></div>
-  <label class="setting-range">Mic sensitivity <input id="sensitivity" type="range" min=".5" max="1.8" step=".05" value="1"></label></section>
+  <div class="sens-presets" role="group" aria-label="Microphone sensitivity preset">
+    <span>Sensitivity:</span>
+    <button id="sens-low" class="secondary" type="button" data-sens="low">Low</button>
+    <button id="sens-normal" class="secondary active" type="button" data-sens="normal">Normal</button>
+    <button id="sens-high" class="secondary" type="button" data-sens="high">High</button>
+  </div>
+  <label class="setting-range">Fine-tune sensitivity <input id="sensitivity" type="range" min=".5" max="1.8" step=".05" value="1.15"></label></section>
   <section><h3>Local replays</h3>
     <div class="settings-checks"><label><input id="capture-replay" type="checkbox"> Keep recent gameplay for replay after each round</label></div>
     <p>Replay keeps up to 15 seconds of game views in memory, without microphone or camera audio or video.</p>
@@ -427,7 +440,7 @@ export function byId<T extends HTMLElement = HTMLElement>(id: string) {
 }
 
 export const roleCopy: Record<Role, [string, string]> = {
-  debtor: ['Make noise. Make it out.', 'Charge machines with sound, pass bills before they ping, and reach the exit.'],
-  collector: ['Sweep the dark.', 'Use sonar to freeze Debtor echoes, track red bills, and tag close with Space.'],
-  ghost: ['Leave a false trail.', 'Move behind cover and drop a Decoy (Space) to mislead the Collector.'],
+  debtor: ['Finish tasks. Escape the chaos!', 'Speak (or hold Q+Space) to power tasks, dash [C] past danger, toss distractions [F], and escape!'],
+  collector: ['Find the noisy. Catch them all!', 'Speak (or Q) for sonar, lunge [C] into chases, trigger Overdrive Sense [F], and tag with Space!'],
+  ghost: ['Prank the Collector!', 'Zip around [C] and drop fake noise Decoys [Space] to help your friends escape.'],
 }

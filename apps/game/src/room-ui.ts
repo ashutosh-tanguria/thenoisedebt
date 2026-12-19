@@ -1,7 +1,7 @@
 import { findMap } from '../../../packages/content/src/catalog.ts'
 import { setupMapPicker } from './map-picker.ts'
 import { parseProfile, roomCodePattern } from '../../../packages/shared/src/protocol.ts'
-import type { LobbyState, ServerPacket, Series } from '../../../packages/shared/src/protocol.ts'
+import type { LobbyState, RoundDuration, ServerPacket, Series } from '../../../packages/shared/src/protocol.ts'
 import { character } from './render/characters.ts'
 import { debtors } from '../../../packages/content/src/cast.ts'
 import { byId } from './ui.ts'
@@ -77,8 +77,9 @@ export class RoomUI {
     const rules = () => connection.send({ type: 'rules', map: select('room-map').value,
       mode: select('room-mode').value === 'hide' ? 'hide' : 'classic',
       series: select('room-series').value as Series, transfer: field('room-transfer').checked,
+      duration: select('room-duration').value as RoundDuration,
     })
-    for (const id of ['room-map', 'room-mode', 'room-series', 'room-transfer']) byId(id).onchange = rules
+    for (const id of ['room-map', 'room-mode', 'room-series', 'room-duration', 'room-transfer']) byId(id).onchange = rules
     byId('room-copy-code').onclick = async () => {
       const code = connection.lobby?.code
       if (!code) return
@@ -211,7 +212,7 @@ export class RoomUI {
     button('room-ready').textContent = own?.ready ? 'Unready' : 'Ready'
     button('room-ready').setAttribute('aria-pressed', String(!!own?.ready))
     button('room-rematch').hidden = !host || lobby.phase !== 'finished'
-    for (const [key, value] of Object.entries({ map: lobby.map, mode: lobby.mode, series: lobby.series })) {
+    for (const [key, value] of Object.entries({ map: lobby.map, mode: lobby.mode, series: lobby.series, duration: lobby.duration ?? 'standard' })) {
       select(`room-${key}`).value = value
       select(`room-${key}`).disabled = !host || !inLobby
     }
