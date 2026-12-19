@@ -1,10 +1,11 @@
 import type { Mode, View, receipt } from './round.ts'
-import type { Action } from './input.ts'
+import type { Action, EmoteKind } from './input.ts'
 
 export const wireVersion = 1
 export const roomCodePattern = /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/
 export interface Profile { name: string; avatar: number }
 export type Series = 'single' | 'standard' | 'rotation'
+export type RoundDuration = 'short' | 'standard' | 'long'
 export type WireAction = Action extends infer Item ? Item extends Action ? Omit<Item, 'id'> : never : never
 type Identification = { v: 1; build: string }
 export type Hello = Identification & (
@@ -18,7 +19,7 @@ type CommandBody =
   | { type: 'ping'; sent: number }
   | { type: 'ready'; ready: boolean }
   | { type: 'profile'; profile: Profile }
-  | { type: 'rules'; map: string; mode: Mode; series: Series; transfer: boolean }
+  | { type: 'rules'; map: string; mode: Mode; series: Series; transfer: boolean; duration?: RoundDuration }
   | { type: 'lock'; locked: boolean }
   | { type: 'kick'; target: string }
   | { type: 'start' | 'leave' | 'rematch' | 'continue' }
@@ -34,6 +35,7 @@ export interface LobbyState {
   mode: Mode
   series: Series
   transfer: boolean
+  duration: RoundDuration
   phase: 'lobby' | 'playing' | 'intermission' | 'finished'
   number: number
   total: number
@@ -91,10 +93,18 @@ export function parseHello(value: unknown, build: string): Hello | null {
     ? { v: 1, build, type: 'join', code: data.code, profile } : null
 }
 
+const emotes = new Set<EmoteKind>(['shh', 'panic', 'taunt', 'yay'])
+const durations = new Set<RoundDuration>(['short', 'standard', 'long'])
+
 function parseAction(value: unknown): WireAction | null {
   const data = record(value)
   if (!data) return null
   if (data.kind === 'tag' && only(data, 'kind')) return { kind: 'tag' }
+  if (data.kind === 'dash' && only(data, 'kind')) return { kind: 'dash' }
+  if (data.kind === 'ability' && only(data, 'kind')) return { kind: 'ability' }
+  if (data.kind === 'emote' && only(data, 'kind', 'emote') && typeof data.emote === 'string' && emotes.has(data.emote as EmoteKind)) {
+    return { kind: 'emote', emote: data.emote as EmoteKind }
+  }
   if (data.kind === 'pass' && only(data, 'kind', 'target') && player(data.target)) return { kind: 'pass', target: data.target }
   if (data.kind === 'decoy' && only(data, 'kind', 'x', 'y') && finite(data.x, 0, 128) && finite(data.y, 0, 128)) {
     return { kind: 'decoy', x: data.x, y: data.y }
@@ -134,13 +144,21 @@ export function parseCommand(value: unknown): Command | null {
       if (keys('profile') && profile) return { ...envelope, type: 'profile', profile }
       break
     }
-    case 'rules':
-      if (keys('map', 'mode', 'series', 'transfer') && typeof data.map === 'string' && data.map.length <= 32 &&
+    case 'rules': {
+      const hasDuration = Object.hasOwn(data, 'duration')
+      const validKeys = hasDuration
+        ? keys('map', 'mode', 'series', 'transfer', 'duration')
+        : keys('map', 'mode', 'series', 'transfer')
+      const duration = hasDuration ? data.duration : undefined
+      if (validKeys && typeof data.map === 'string' && data.map.length <= 32 &&
           (data.mode === 'hide' || data.mode === 'classic') && typeof data.transfer === 'boolean' &&
-          (data.series === 'single' || data.series === 'standard' || data.series === 'rotation')) {
-        return { ...envelope, type: 'rules', map: data.map, mode: data.mode, series: data.series, transfer: data.transfer }
+          (data.series === 'single' || data.series === 'standard' || data.series === 'rotation') &&
+          (duration === undefined || (typeof duration === 'string' && durations.has(duration as RoundDuration)))) {
+        return { ...envelope, type: 'rules', map: data.map, mode: data.mode, series: data.series, transfer: data.transfer,
+          ...(duration ? { duration: duration as RoundDuration } : {}) }
       }
       break
+    }
     case 'lock':
       if (keys('locked') && typeof data.locked === 'boolean') return { ...envelope, type: 'lock', locked: data.locked }
       break

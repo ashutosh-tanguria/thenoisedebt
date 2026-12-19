@@ -229,8 +229,13 @@ export class RoomConnection {
       }
     }
     if (action) {
-      const payload: WireAction = action.kind === 'tag' ? { kind: 'tag' } : action.kind === 'pass' ?
-        { kind: 'pass', target: action.target } : { kind: 'decoy', x: action.x, y: action.y }
+      const payload: WireAction =
+        action.kind === 'tag' ? { kind: 'tag' }
+        : action.kind === 'dash' ? { kind: 'dash' }
+        : action.kind === 'ability' ? { kind: 'ability' }
+        : action.kind === 'emote' ? { kind: 'emote', emote: action.emote }
+        : action.kind === 'pass' ? { kind: 'pass', target: action.target }
+        : { kind: 'decoy', x: action.x, y: action.y }
       this.send({ type: 'action', round: this.round, actionId: ++this.actionId, action: payload })
     }
   }
