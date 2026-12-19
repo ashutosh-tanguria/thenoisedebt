@@ -11,10 +11,12 @@ import { PracticeBot } from '../../../packages/shared/src/bots.ts'
 import { sonarRadius } from '../../../packages/shared/src/radar.ts'
 import { SonarPreview } from './audio/sonar-preview.ts'
 import { ND, project, receipt, Round } from '../../../packages/shared/src/round.ts'
-import type { Action, Intent } from '../../../packages/shared/src/input.ts'
+import type { Action, EmoteKind, Intent } from '../../../packages/shared/src/input.ts'
 import { roomCodePattern } from '../../../packages/shared/src/protocol.ts'
-import type { Receipt, ServerPacket } from '../../../packages/shared/src/protocol.ts'
+import type { Receipt, RoundDuration, ServerPacket } from '../../../packages/shared/src/protocol.ts'
 import type { GameEvent, Mode, Submission, View } from '../../../packages/shared/src/round.ts'
+import { presetFromGain, sensitivityGain } from './audio/levels.ts'
+import type { SensitivityPreset } from './audio/levels.ts'
 import { Microphone } from './audio/microphone.ts'
 import { Synth } from './audio/synth.ts'
 import { World } from './render/world.ts'
@@ -120,7 +122,7 @@ practiceMap.onchange = () => {
   byId('start').textContent = practiceMap.value === 'midnight_library' ? 'ENTER LIBRARY' : 'START ROUND'
 }
 const settingsKey = 'noise-debt.settings.1'
-const defaults = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', noise: 'KeyQ', action: 'Space', whisper: 'ShiftLeft', pass: 'KeyE' }
+const defaults = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', noise: 'KeyQ', action: 'Space', whisper: 'ShiftLeft', pass: 'KeyE', dash: 'KeyC', ability: 'KeyF', emote: 'KeyT' }
 type Bind = keyof typeof defaults
 const preferredMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
 const preferences = { ...defaultsPreferences(), ...readPreferences() }
@@ -138,7 +140,9 @@ let pending: Action | undefined
 let nextAction = 1
 let round: Round | null = null
 let view: View | null = null
-let options = { mode: 'classic' as Mode, collector: 1, drill: false, map: 'midnight_library', localAvatar: 0 }
+let options = { mode: 'classic' as Mode, collector: 1, drill: false, map: 'midnight_library', localAvatar: 0, duration: 'standard' as RoundDuration }
+const emoteCycle: readonly EmoteKind[] = ['shh', 'panic', 'taunt', 'yay']
+let emoteIndex = 0
 let bots: PracticeBot[] = []
 let wantsDrill = false
 let trainingStep = 0
@@ -493,6 +497,7 @@ function startTutorialAct(act: TutorialAct) {
     drill: true,
     map: 'midnight_library',
     localAvatar: Number(practiceAvatar.value) || 0,
+    duration: 'standard',
   }
   clearInput()
   world.resetCamera()
@@ -557,12 +562,14 @@ function enter(rematch = false) {
   currentWaypoint = null
   byId('tutorial-card').hidden = true
   if (!rematch) {
+    const durationEl = document.getElementById('solo-duration') as HTMLSelectElement | null
     options = {
       mode: selection.querySelector<HTMLInputElement>('input[name=mode]:checked')?.value === 'hide' ? 'hide' : 'classic',
       collector: selection.querySelector<HTMLInputElement>('input[name=role]:checked')?.value === 'collector' ? 0 : 1,
       drill: wantsDrill,
       map: wantsDrill ? 'midnight_library' : practiceMap.value,
       localAvatar: wantsDrill ? 0 : Number(practiceAvatar.value),
+      duration: (durationEl?.value as RoundDuration) || 'standard',
     }
     sessionScore = 0
   } else if (!options.drill) {
@@ -900,6 +907,26 @@ function updateHUD(v: View) {
   const fill = own.role === 'collector' ? 1 - cooldown / b.radar.cooldownSec : own.role === 'ghost' ? own.decoys / b.ghost.decoyCharges :
     own.debt / (b.debt.capND * ND)
   byId('debt-fill').style.width = `${fill * 100}%`
+
+  // Update party ability pills (Dash, Role Ability, Emote)
+  const dashBtn = byId<HTMLButtonElement>('dash-btn')
+  const abilityBtn = byId<HTMLButtonElement>('ability-btn')
+  const emoteBtn = byId<HTMLButtonElement>('emote-btn')
+  const dashCd = Math.max(0, own.nextDash - tick) / hz
+  const abilityCd = Math.max(0, own.nextAbility - tick) / hz
+  const dashName = own.role === 'collector' ? 'Lunge' : own.role === 'ghost' ? 'Zip' : 'Dash'
+  dashBtn.disabled = v.phase === 'reveal' || v.phase === 'receipt' || dashCd > 0 || (v.phase === 'hide' && own.role === 'collector')
+  text(dashBtn, dashCd > 0 ? `${dashName} ${dashCd.toFixed(1)}s` : `${dashName} [${keyLabel(preferences.keys.dash)}]`)
+  abilityBtn.hidden = own.role === 'ghost'
+  if (own.role === 'collector') {
+    const activeSense = own.senseUntil > tick ? (own.senseUntil - tick) / hz : 0
+    abilityBtn.disabled = v.phase !== 'hunt' || abilityCd > 0
+    text(abilityBtn, activeSense > 0 ? `Sense ${activeSense.toFixed(1)}s` : abilityCd > 0 ? `Sense ${abilityCd.toFixed(1)}s` : `Sense [${keyLabel(preferences.keys.ability)}]`)
+  } else if (own.role === 'debtor') {
+    abilityBtn.disabled = v.phase !== 'hunt' || abilityCd > 0 || own.abilityCharges <= 0
+    text(abilityBtn, abilityCd > 0 ? `Distract ${abilityCd.toFixed(1)}s` : `Distract (${own.abilityCharges}) [${keyLabel(preferences.keys.ability)}]`)
+  }
+  emoteBtn.disabled = v.phase === 'reveal' || v.phase === 'receipt'
   updateInputHUD()
 
   // Live Interactive Tutorial card vs Live Mission Objective Tracker
@@ -1289,12 +1316,38 @@ window.addEventListener('pointermove', event => {
 }, { passive: true })
 frontHeads.addEventListener('load', () => { if (selection.open) updateCast() }, { once: true })
 byId('pass').onclick = openPass
+byId('dash-btn').onclick = () => { if (view && view.phase !== 'reveal' && view.phase !== 'receipt') pending = { kind: 'dash', id: nextAction++ } }
+byId('ability-btn').onclick = () => { if (view?.phase === 'hunt') pending = { kind: 'ability', id: nextAction++ } }
+byId('emote-btn').onclick = () => {
+  if (!view || view.phase === 'reveal' || view.phase === 'receipt') return
+  const emote = emoteCycle[emoteIndex++ % emoteCycle.length]
+  pending = { kind: 'emote', id: nextAction++, emote }
+}
 byId('action').onclick = () => primaryAction(true)
 byId('noise').onclick = () => { if (mic.mode !== 'button') return; touchNoise = !touchNoise; reflectTouch() }
 byId('whisper').onclick = () => { touchWhisper = !touchWhisper; reflectTouch() }
 const deviceSelect = byId<HTMLSelectElement>('mic-device')
+byId('mic-quick').onclick = () => { synth.unlock(); void mic.quickStart(deviceSelect.value) }
 byId('calibrate').onclick = () => { synth.unlock(); void mic.start(deviceSelect.value) }
 byId('mic-test').onclick = () => { synth.unlock(); void mic.test(deviceSelect.value) }
+function syncSensitivityPresets() {
+  const active = presetFromGain(preferences.sensitivity)
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-sens]')) {
+    btn.classList.toggle('active', btn.dataset.sens === active)
+    btn.setAttribute('aria-pressed', String(btn.dataset.sens === active))
+  }
+}
+for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-sens]')) {
+  btn.onclick = () => {
+    const preset = btn.dataset.sens as SensitivityPreset
+    preferences.sensitivity = sensitivityGain(preset)
+    byId<HTMLInputElement>('sensitivity').value = String(preferences.sensitivity)
+    savePreferences()
+    syncSensitivityPresets()
+  }
+}
+byId<HTMLInputElement>('sensitivity').addEventListener('input', syncSensitivityPresets)
+syncSensitivityPresets()
 deviceSelect.onchange = () => {
   if (mic.captured || mic.stage === 'request') void mic.start(deviceSelect.value)
 }
@@ -1353,6 +1406,11 @@ window.addEventListener('keydown', event => {
   if (event.repeat) return
   if (event.code === preferences.keys.action) primaryAction()
   if (event.code === preferences.keys.pass) openPass()
+  if (event.code === preferences.keys.dash && view && view.phase !== 'reveal' && view.phase !== 'receipt') pending = { kind: 'dash', id: nextAction++ }
+  if (event.code === preferences.keys.ability && view?.phase === 'hunt') pending = { kind: 'ability', id: nextAction++ }
+  if (event.code === preferences.keys.emote && view && view.phase !== 'reveal' && view.phase !== 'receipt') {
+    pending = { kind: 'emote', id: nextAction++, emote: emoteCycle[emoteIndex++ % emoteCycle.length] }
+  }
 })
 window.addEventListener('keyup', event => held.delete(event.code))
 window.addEventListener('blur', () => { clearInput(); online.release() })
