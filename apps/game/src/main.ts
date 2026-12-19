@@ -131,6 +131,7 @@ const held = new Set<string>()
 let joystick = { x: 0, y: 0 }
 let pointer: number | null = null
 let touchCharge = false
+let airlockTap = false
 let touchNoise = false
 let touchWhisper = false
 let pending: Action | undefined
@@ -424,7 +425,7 @@ function clearInput() {
   const knob = byId('joystick').firstElementChild as HTMLElement
   knob.style.transform = ''
   pending = undefined
-  touchNoise = touchCharge = touchWhisper = false
+  touchNoise = touchCharge = touchWhisper = airlockTap = false
   reflectTouch()
 }
 function reflectTouch() {
@@ -862,7 +863,7 @@ function updateHUD(v: View) {
     : null
   show(byId('interaction'), v.venue.lockUntil > tick ? `Airlock cycling · ${Math.ceil((v.venue.lockUntil - tick) / hz)}s` :
     interaction === 'airlock' ? `Airlock · press ${keyLabel(preferences.keys.action)} to cycle (12s silent catwalk)` : interaction === 'console' ?
-      `DJ console · ${chargeInput} · ${(v.venue.consoleHold / hz).toFixed(1)} / 3s` :
+      (own.debt > (b.debt.capND - 15) * ND ? 'DJ console · need 15 ND debt headroom' : `DJ console · ${chargeInput} · ${(v.venue.consoleHold / hz).toFixed(1)} / 3s`) :
       goal ? `${goal} · ${v.exit?.available && v.exit.progress >= 1 && goal === (map.exitName ?? 'Service exit') ? 'Open · step inside to escape!' : own.charging && own.loud ? 'Charging' : micMode ? 'Speak to charge' : 'Charge + noise'}` :
       tagTarget ? `${tagTarget.name} in tag range · Press ${keyLabel(preferences.keys.action)} to Tag!` :
       own.slowed ? v.mapId === 'midnight_library' ? 'Librarian shush · briefly slowed' : 'Procession · briefly slowed' :
@@ -1043,6 +1044,7 @@ function primaryAction(touch = false) {
   const interaction = venueInteraction(view)
   if (interaction === 'airlock') {
     if (touch) { touchCharge = !touchCharge; reflectTouch() }
+    else airlockTap = true
     return
   }
   if (own.role === 'collector') pending = { kind: 'tag', id: nextAction++ }
@@ -1066,7 +1068,7 @@ function readIntent(): Intent {
   const interaction = view ? venueInteraction(view) : null
   const autoCharge = micMode && view?.own.role === 'debtor' && view.phase === 'hunt' && loud > 0 &&
     (Boolean(relevantGoal(view)) || interaction === 'console')
-  const manualCharge = !micMode ? (pDown('action') || touchCharge) : (interaction === 'airlock' && (pDown('action') || touchCharge))
+  const manualCharge = !micMode ? (pDown('action') || touchCharge || airlockTap) : (interaction === 'airlock' && (pDown('action') || touchCharge || airlockTap))
   return {
     x: available ? clamp(joystick.x + +pDown('right', 'ArrowRight') - +pDown('left', 'ArrowLeft'), -1, 1) : 0,
     y: available ? clamp(joystick.y + +pDown('down', 'ArrowDown') - +pDown('up', 'ArrowUp'), -1, 1) : 0,
@@ -1161,6 +1163,7 @@ function frame(now: number) {
     for (let i = 0; i < clock.steps; i++) {
       const commands = new Map<string, Submission>()
       commands.set('p0', { intent: readIntent(), action: pending })
+      airlockTap = false
       pending = undefined
       for (const [index, bot] of bots.entries()) {
         const id = `p${index + 1}`
@@ -1192,7 +1195,8 @@ function frame(now: number) {
   } else remainder = 0
   const intent = inOnlineRound ? readIntent() : null
   if (intent && online.status === 'connected') {
-    online.control(intent, now, pending)
+    online.control(intent, now, pending, airlockTap)
+    airlockTap = false
     pending = undefined
   }
   if (inOnlineRound && results.open && now - lastReceiptRefresh >= 500) {

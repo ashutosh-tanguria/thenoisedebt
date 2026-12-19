@@ -5,7 +5,7 @@ import { hostel, metro, orbital, toy, wedding } from '../../packages/content/src
 import { balance, ticks } from '../../packages/shared/src/config.ts'
 import type { Point } from '../../packages/shared/src/core.ts'
 import { fits } from '../../packages/shared/src/map.ts'
-import { ND, project, Round } from '../../packages/shared/src/round.ts'
+import { ND, project, receipt, Round } from '../../packages/shared/src/round.ts'
 import type { Mode, Submission } from '../../packages/shared/src/round.ts'
 
 const input = (loud = 255, charge = false, x = 0): Submission => ({ intent: { x, y: 0, loud, charge, whisper: false } })
@@ -148,4 +148,141 @@ test('Toy pads freeze approved noisy contacts with a cooldown; Nap Time adds a b
     assert.equal(round.scheduled, null)
     assert.equal(debtor.debt.amount, 700)
   }
+})
+
+test('all six maps complete full Debtor Classic Escape progression in compact (2-station) and full (3-station) layouts', () => {
+  const button = Math.round(balance.audio.buttonLevel * 255)
+  const charge: Submission = { intent: { x: 0, y: 0, loud: button, charge: true, whisper: false } }
+  for (const map of maps) {
+    for (const players of [3, 6]) {
+      const round = hunt(new Round(map, { mode: 'classic', players, collector: 0, seed: 13 }))
+      const debtor = round.living[0]
+      assert.equal(round.goals.length, players <= 3 ? 2 : 3, `${map.id}/${players}p goal count`)
+      for (const goal of round.goals) {
+        Object.assign(debtor, { x: goal.x, y: goal.y })
+        let guard = 0
+        while (goal.charge < goal.capacity && guard++ < ticks(60)) {
+          // Settle pending debt if approaching cap so a single Debtor can complete 3 large stations
+          if (debtor.debt.amount > (balance.debt.capND - 15) * ND) debtor.debt.due = round.tick + 1
+          round.step(commands([debtor.id, charge]))
+        }
+        assert.equal(goal.charge, goal.capacity, `${map.id}/${players}p failed to charge ${goal.name}`)
+      }
+      assert.equal(round.stationsReady, true, `${map.id}/${players}p stationsReady`)
+      assert.equal(round.events.items.filter(e => e.kind === 'ready').length, round.goals.length)
+      Object.assign(debtor, { x: map.exit.x, y: map.exit.y })
+      for (let i = 0; i < ticks(balance.objectives.exitRequiredSec) + 2 && !round.result; i++) {
+        if (debtor.debt.amount > (balance.debt.capND - 15) * ND) debtor.debt.due = round.tick + 1
+        round.step(commands([debtor.id, charge]))
+      }
+      assert.equal(round.exitOpen, true, `${map.id}/${players}p exitOpen`)
+      assert.equal(round.result, 'debtors', `${map.id}/${players}p Debtor escape win`)
+      const report = receipt(round, debtor.id)!
+      assert.equal(report.individual, 'Escaped')
+      assert.equal(report.score, 100)
+      assert.equal(report.generated + report.received, report.billed + report.sent + report.settled + report.outstanding)
+    }
+  }
+})
+
+test('all six maps complete Collector sonar+tag victory, Classic timeout defense, and Pure Hide survival', () => {
+  const button = Math.round(balance.audio.buttonLevel * 255)
+  for (const map of maps) {
+    // 1. Collector sonar + tagging every Debtor
+    const tagRound = hunt(new Round(map, { mode: 'classic', players: 4, collector: 0, seed: 29 }))
+    const hunter = tagRound.collector
+    for (let i = 0; i <= ticks(balance.radar.windupSec); i++) tagRound.step(commands([hunter.id, input(button)]))
+    assert.ok(tagRound.pulse && tagRound.pulse.radius > 0, `${map.id} Collector sonar pulse`)
+    let actionId = 1
+    for (const target of [...tagRound.living]) {
+      Object.assign(hunter, { x: target.x, y: target.y })
+      while (tagRound.tick < hunter.nextTag) tagRound.step()
+      tagRound.step(commands([hunter.id, { intent: { x: 0, y: 0, loud: 0, charge: false, whisper: false }, action: { id: actionId++, kind: 'tag' } }]))
+      assert.equal(target.role, 'ghost', `${map.id} tagged Debtor becomes Ghost`)
+    }
+    assert.equal(tagRound.result, 'collector', `${map.id} Collector tag victory`)
+    assert.equal(tagRound.outcome, 'All Debtors tagged')
+    const hunterReport = receipt(tagRound, hunter.id)!
+    assert.equal(hunterReport.individual, 'Collection complete')
+    assert.equal(hunterReport.tags, 3)
+    assert.equal(hunterReport.score, 220)
+
+    // 2. Classic Escape timeout -> Collector wins; Pure Hide & Seek timeout -> Debtors win
+    for (const mode of ['classic', 'hide'] as const) {
+      const timed = hunt(new Round(map, { mode, players: 3, collector: 0, seed: 31 }))
+      timed.tick = timed.endsAt - 1
+      timed.step()
+      assert.equal(timed.result, mode === 'hide' ? 'debtors' : 'collector', `${map.id} ${mode} timeout`)
+      if (mode === 'hide') assert.equal(receipt(timed, timed.living[0].id)?.individual, 'Survived')
+      else assert.equal(receipt(timed, timed.collector.id)?.individual, 'Collection complete')
+    }
+  }
+})
+
+test('map-specific unique mechanic edge cases: Hostel solo/hide, Wedding limits+Collector slow, Orbital Collector vacuum+crossing, Toy whisper+cap', () => {
+  // Hostel: >2 tile teammate does not grant co-op 1.5x boost; Lights Out still runs in Pure Hide
+  const hostelRound = hunt(new Round(hostel, { mode: 'classic', players: 3, collector: 0, seed: 41 }))
+  const [h1] = hostelRound.living
+  Object.assign(h1, hostelRound.goals[0])
+  hostelRound.step(commands([h1.id, input(255, true)]))
+  assert.equal(hostelRound.goals[0].charge, 1000)
+  const hostelHide = hunt(new Round(hostel, { mode: 'hide', players: 3, collector: 0, seed: 42 }), 60)
+  hostelHide.step()
+  assert.equal(hostelHide.scheduled?.title, 'Lights Out')
+  assert.equal(hostelHide.scheduled?.warning, false)
+
+  // Wedding: DJ Console rejects insufficient headroom, cannot fire twice, and Procession slows Collector too
+  assert.ok(wedding.rule.kind === 'wedding')
+  const wed = hunt(new Round(wedding, { mode: 'classic', players: 3, collector: 0, seed: 43 }))
+  const wDebtor = wed.living[0]
+  Object.assign(wDebtor, wedding.rule.console)
+  wDebtor.debt.amount = (balance.debt.capND - 5) * ND
+  wDebtor.debt.due = wed.tick + ticks(12)
+  for (let i = 0; i < ticks(3) + 2; i++) wed.step(commands([wDebtor.id, input(153, true)]))
+  assert.equal(wed.djUntil, 0)
+  wDebtor.debt.amount = 0
+  wDebtor.consoleHold = 0
+  for (let i = 0; i < ticks(3); i++) wed.step(commands([wDebtor.id, input(153, true)]))
+  assert.ok(wed.djUntil > wed.tick)
+  const firstDj = wed.djUntil
+  wed.tick = firstDj + 5
+  wDebtor.consoleHold = 0
+  for (let i = 0; i < ticks(3) + 2; i++) wed.step(commands([wDebtor.id, input(153, true)]))
+  assert.equal(wed.djUntil, firstDj)
+  Object.assign(wed.collector, wedding.rule.procession[0])
+  hunt(wed, 60).step()
+  assert.equal(project(wed, wed.collector.id).own.slowed, true)
+
+  // Orbital: Collector cycles airlock, sonar is blocked in vacuum, movement is 0.65x, and actor can manually return via airlock B
+  assert.ok(orbital.rule.kind === 'orbital')
+  const orb = hunt(new Round(orbital, { mode: 'classic', players: 3, collector: 0, seed: 44 }))
+  const [lockA, lockB] = orbital.rule.airlocks
+  Object.assign(orb.collector, lockA.inside)
+  orb.step(commands([orb.collector.id, input(0, true)]))
+  assert.equal(orb.collector.lockUntil - orb.tick, ticks(4))
+  for (let i = 0; i < ticks(4); i++) orb.step()
+  assert.equal(orb.inVacuum(orb.collector), true)
+  const beforeX = orb.collector.x
+  for (let i = 0; i <= ticks(balance.radar.windupSec) + 2; i++) orb.step(commands([orb.collector.id, input(255, false, 1)]))
+  assert.equal(orb.pulse, null)
+  assert.ok(orb.collector.x > beforeX && orb.collector.x - beforeX < (ticks(balance.radar.windupSec) + 3) * (balance.movement.collectorTilesPerSec / 20))
+  Object.assign(orb.collector, lockB.outside)
+  orb.step(commands([orb.collector.id, input(0, false)]))
+  orb.step(commands([orb.collector.id, input(0, true)]))
+  for (let i = 0; i < ticks(4); i++) orb.step()
+  assert.equal(orb.inVacuum(orb.collector), false)
+  assert.deepEqual({ x: orb.collector.x, y: orb.collector.y }, lockB.inside)
+
+  // Toy Room: Whispering/quiet (<= 0.3 effective) avoids Nap Time penalty, and Nap Time respects 100 ND cap
+  const toyRound = hunt(new Round(toy, { mode: 'hide', players: 3, collector: 0, seed: 45 }), 50)
+  const [t1, t2] = toyRound.living
+  t2.debt.amount = balance.debt.capND * ND - 100
+  t2.debt.due = toyRound.tick + ticks(10)
+  toyRound.step(commands(
+    [t1.id, { intent: { x: 0, y: 0, loud: 100, charge: false, whisper: true } }],
+    [t2.id, input(255)],
+  ))
+  // Effective = (100/255)*0.55 ≈ 0.216 <= 0.3 -> no +6 ND/sec Nap Time penalty (only ambient ~43 ND)
+  assert.ok(t1.debt.amount < 100, `Expected no Nap Time penalty while whispering, got ${t1.debt.amount}`)
+  assert.equal(t2.debt.amount, balance.debt.capND * ND)
 })

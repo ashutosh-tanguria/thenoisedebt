@@ -110,6 +110,8 @@ test('all six maps show distinct mission briefings, live checklists, and open br
     const mission = getMission(map.id)
     await page.getByRole('button', { name: 'Play solo' }).click()
     await page.locator('#solo-map').selectOption(map.id)
+    await page.getByRole('radio', { name: /Debtor/ }).check()
+    await page.getByRole('radio', { name: /Classic Escape/ }).check()
     await expect(page.locator('#solo-mission-title')).toContainText(mission.title)
     await expect(page.locator('#solo-mission-mechanic')).toContainText(mission.mechanicTitle)
     await page.locator('#start').click()
@@ -129,6 +131,7 @@ test('all six maps show distinct mission briefings, live checklists, and open br
     await expect(page.locator('#briefing')).toBeVisible()
     await expect(page.locator('#briefing-title')).toHaveText(mission.title)
     await expect(page.locator('#briefing-mechanic-title')).toContainText(mission.mechanicTitle)
+    await expect(page.locator('#briefing-debtor-card')).toHaveClass(/active-role/)
     if (map.id === 'endless_wedding') {
       await page.screenshot({ path: `${evidenceDir}/mission-briefing-wedding.png` })
     }
@@ -138,7 +141,29 @@ test('all six maps show distinct mission briefings, live checklists, and open br
       await page.screenshot({ path: `${evidenceDir}/hud-wedding-debtor.png` })
     }
 
-    // Leave match back to title
+    // Leave Debtor match back to title
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: /End round/ }).click()
+    await page.getByRole('button', { name: /Confirm end round/ }).click()
+    await expect(page.locator('#title')).toBeVisible()
+
+    // Verify Collector role mission reveal, live Collector checklist, and Collector-highlighted Briefing on this map
+    await page.getByRole('button', { name: 'Play solo' }).click()
+    await page.locator('#solo-map').selectOption(map.id)
+    await page.getByRole('radio', { name: /Collector/ }).check()
+    await page.locator('#start').click()
+    await expect(page.locator('#intro')).toBeVisible()
+    await expect(page.locator('#intro-role')).toHaveText('COLLECTOR')
+    await expect(page.locator('#intro-mission')).toContainText(mission.title)
+    await expect(page.locator('#intro-goal')).toHaveText(mission.collectorObjective)
+    await page.clock.runFor(14_000)
+    await expect(page.locator('#phase')).toHaveText('HUNT IN PROGRESS')
+    await expect(page.locator('#mission-checklist')).toContainText('Tag all Debtors')
+    await page.keyboard.press('m')
+    await expect(page.locator('#briefing')).toBeVisible()
+    await expect(page.locator('#briefing-collector-card')).toHaveClass(/active-role/)
+    await expect(page.locator('#briefing-collector-goal')).toHaveText(mission.collectorObjective)
+    await page.getByRole('button', { name: 'Back to match' }).click()
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: /End round/ }).click()
     await page.getByRole('button', { name: /Confirm end round/ }).click()

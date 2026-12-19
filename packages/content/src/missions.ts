@@ -151,7 +151,7 @@ export const missions: Readonly<Record<string, MapMission>> = {
       'Guard Pod Bay and tag every Debtor before launch.',
     ],
     mechanicTitle: 'Airlocks & Silent Vacuum Catwalk',
-    mechanicSummary: 'Press Cycle (Space) at either northern Airlock (4s cycle) to step onto the Exterior Catwalk. In vacuum, movement is slower and oxygen lasts 12s, but you create ZERO noise, bills pause, and sonar cannot reach you.',
+    mechanicSummary: 'Press Cycle (Space) at either northern Airlock (4s cycle) to step onto the Exterior Catwalk. In vacuum, movement is slower and oxygen lasts 12s, but you create ZERO new noise or blips and sonar cannot reach you (existing pending bills still land on schedule).',
     tacticalTip: 'Duck through an Airlock to cross from Laboratories to Cargo completely undetected—you return safely to cabin automatically if oxygen expires.',
     winDebtor: 'Power and board the Escape Pod (or survive until closing in Pure Hide & Seek).',
     winCollector: 'Tag all Debtors or stop the Escape Pod launch until closing.',
