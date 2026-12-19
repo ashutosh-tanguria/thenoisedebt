@@ -14,6 +14,12 @@ const cues: Partial<Record<EventKind, [number, number, number, OscillatorType, n
   shush: [[240, 140, .18, 'sine', .55]],
   venue: [[246, 293, .26, 'sine', .65], [329, 392, .28, 'triangle', .35]],
   resolve: [[329, 246, .35, 'sine', .7], [246, 196, .42, 'triangle', .5]],
+  dash: [[260, 540, .14, 'triangle', .65], [420, 680, .12, 'sine', .4]],
+  distract: [[520, 740, .12, 'sine', .6], [740, 480, .16, 'triangle', .55]],
+  sense: [[330, 660, .24, 'sine', .7], [495, 990, .26, 'triangle', .45]],
+  slip: [[620, 260, .18, 'sine', .65], [280, 560, .16, 'triangle', .55]],
+  bell: [[880, 875, .28, 'sine', .72], [1320, 1310, .22, 'triangle', .45]],
+  boost: [[392, 587, .16, 'triangle', .68], [587, 880, .20, 'sine', .55]],
 }
 
 export class Synth {
