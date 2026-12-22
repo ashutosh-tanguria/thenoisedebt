@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: noise-debt
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:rooms
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.14.0"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: ROOM_CAP
+        value: "16"

@@ -1,0 +1,17 @@
+.git
+node_modules
+apps/game/node_modules
+apps/game/dist
+apps/server/dist
+test-results
+playwright-report
+tests
+docs
+prompts
+reference
+specs
+templates
+checkpoints
+releases
+.env
+*.log

@@ -1,6 +1,36 @@
-# Local build and private hosting
+# Local build, cloud hosting, and private hosting
 
-## Run the production build
+## One-click cloud hosting (zero keys / zero env vars)
+
+NOISE DEBT runs as **one unified Node process** (`npm run start:rooms`) that serves both the compiled game frontend and the authoritative WebSocket room server (`/api/rooms`, `/api/health`, `/ws`) on the same origin.
+
+> **Why not Vercel?** Vercel Functions are serverless and do not support persistent stateful WebSocket room servers. Hosting on a Node/container platform gives you both the frontend and multiplayer rooms under one HTTPS + WSS URL (required for microphone access on phones and remote browsers) with zero API keys.
+
+### Option A — Render (Free tier, 1-click Blueprint, recommended)
+
+1. Push this repository to GitHub.
+2. Open [Render Dashboard](https://dashboard.render.com) → **New +** → **Blueprint**.
+3. Select your GitHub repository. Render automatically reads `render.yaml`, builds the client and server, binds `PORT`, and configures `RENDER_EXTERNAL_URL` for CORS/CSP/invite links—**no keys or manual env vars needed**.
+4. Wait ~2 minutes for the build, then open your live `https://<service>.onrender.com` URL and share room codes or invite links.
+
+*(Note: Render's free tier spins down after 15 minutes of inactivity and wakes automatically in ~30–50 seconds on the first visit.)*
+
+### Option B — Railway (1-click from GitHub)
+
+1. Open [Railway](https://railway.app) → **New Project** → **Deploy from GitHub repo**.
+2. Railway automatically uses `railway.json` + `Dockerfile`, injects `PORT` and `RAILWAY_PUBLIC_DOMAIN`, and checks `/api/health`.
+3. Generate a public domain under **Settings → Networking** and open the HTTPS URL.
+
+### Option C — Fly.io or Docker
+
+- **Fly.io:** Run `fly launch --copy-config --yes` (uses `fly.toml` + `Dockerfile`; `FLY_APP_NAME` is auto-detected).
+- **Docker anywhere:**
+  ```sh
+  docker build -t noise-debt .
+  docker run -p 5174:5174 -e ALLOWED_ORIGINS=https://your-domain.example noise-debt
+  ```
+
+## Run the production build locally
 
 Install Node 22.12+ on the 22.x line, or Node 24+. From the source archive:
 
